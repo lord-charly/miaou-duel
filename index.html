@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miaou Duel</title>
-<meta name="miaou-version" content="17">
+<meta name="miaou-version" content="18">
 <meta name="description" content="Puzzle de chats, en duel à distance avec une amie.">
 <meta name="theme-color" content="#f8f1ea">
 <meta name="color-scheme" content="light only">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <main>
@@ -34,18 +34,12 @@
     <p class="mute small" id="installNote">C'est dans le jeu installé que les notifications marchent.</p>
   </div>
   <div class="card" id="joinCard">
-    <h2 id="jTitle">Joue avec ton amie</h2>
-    <p class="mute" id="jText">Crée votre salon, puis envoie le lien d'invitation à ton amie.</p>
+    <h2 id="jTitle">Bienvenue !</h2>
+    <p class="mute" id="jText">Écris ton prénom pour jouer, puis invite qui tu veux à un duel.</p>
     <label for="jName">Ton prénom</label>
     <input id="jName" maxlength="16" placeholder="Par ex. Camille" autocomplete="given-name" enterkeyhint="go">
-    <div class="row" style="margin-top:12px"><button class="pri" id="jGo">Créer notre salon</button></div>
+    <div class="row" style="margin-top:12px"><button class="pri" id="jGo">C'est parti !</button></div>
     <p id="jErr" class="hidden" style="color:var(--bad);font-weight:700"></p>
-    <p class="mute small" id="jOther" hidden><a href="#" id="jOwn">Créer plutôt mon propre salon</a></p>
-    <details id="jCodeBox" style="margin-top:12px">
-      <summary class="mute small">J'ai reçu un code de salon</summary>
-      <input id="jRoom" maxlength="40" placeholder="CHAT-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" style="margin-top:8px">
-      <div class="row" style="margin-top:8px"><button class="ghost" id="jJoin">Utiliser ce code</button></div>
-    </details>
   </div>
   <div class="card">
     <h2>Règles</h2>
@@ -66,7 +60,7 @@
   </div>
   <div class="card">
     <h2>Juste jouer</h2>
-    <p class="mute">La partie solo marche sans salon, même hors ligne.</p>
+    <p class="mute">La partie solo marche sans prénom, même hors ligne.</p>
     <div class="row"><button class="ghost" id="jSolo">Partie solo</button></div>
   </div>
 </section>
@@ -75,14 +69,6 @@
 <section id="home" class="hidden">
   <div class="hero"><span class="heroCat"></span><div><h1>Miaou Duel</h1><p class="tag" id="hello">Puzzle de chats, en duel à distance</p></div></div>
   <div class="card" id="netCard" hidden><p class="mute" id="net"></p></div>
-  <div class="card" id="inviteHome" hidden>
-    <h2>Invite ton amie</h2>
-    <p class="mute">Écris son prénom et envoie-lui le lien : en l'ouvrant, elle entre directement dans ta partie, sans rien taper.</p>
-    <label for="friendName">Prénom de ton amie</label>
-    <input id="friendName" maxlength="16" placeholder="Par ex. Léa" autocomplete="off" enterkeyhint="send">
-    <div class="row" style="margin-top:12px"><button class="pri" id="invite2">Envoyer l'invitation</button></div>
-    <p class="mute small" id="invite2Ok"></p>
-  </div>
   <div class="card" id="pushBox" hidden>
     <h2>Notifications</h2>
     <p id="pushTxt" class="mute"></p>
@@ -93,22 +79,27 @@
     <div class="list" id="todo"></div>
   </div>
   <div class="card">
-    <h2>Lancer un défi</h2>
-    <p class="mute" id="duelHelp">Tu joues une grille, ton amie reçoit une notification et joue exactement la même.</p>
+    <h2>Tes adversaires</h2>
+    <p class="mute">Choisis un niveau, puis touche « Défier » : tu joues une grille, ton adversaire reçoit une notification et joue exactement la même.</p>
     <div class="seg" id="diffSeg">
       <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
       <button data-d="1" aria-pressed="true">Moyen<small>8×8</small></button>
       <button data-d="2" aria-pressed="false">Difficile<small>9×9</small></button>
     </div>
-    <div class="row" style="margin-top:12px">
-      <button class="pri" id="newDuel">Nouveau défi</button>
-      <button class="ghost" id="newSolo">Partie solo</button>
-    </div>
+    <div class="list" id="opps"></div>
+  </div>
+  <div class="card" id="inviteHome">
+    <h2>Inviter quelqu'un</h2>
+    <p class="mute">Écris son prénom et envoie-lui le lien : en l'ouvrant, cette personne arrive directement dans un duel avec toi.</p>
+    <label for="friendName">Son prénom</label>
+    <input id="friendName" maxlength="16" placeholder="Par ex. Léa" autocomplete="off" enterkeyhint="send">
+    <div class="row" style="margin-top:12px"><button class="pri" id="invite2">Inviter quelqu'un</button></div>
+    <p class="mute small" id="invite2Ok"></p>
   </div>
   <div class="card">
-    <h2>Grille du jour</h2>
+    <h2>Jouer seul·e</h2>
     <p class="mute" id="dailyTxt">Une grille Moyenne différente chaque jour.</p>
-    <div class="row"><button class="ghost" id="daily">Jouer la grille du jour</button></div>
+    <div class="row"><button class="ghost" id="daily">Grille du jour</button><button class="ghost" id="newSolo">Partie solo</button></div>
   </div>
   <div class="card" id="resumeCard" hidden>
     <h2>Partie solo en cours</h2>
@@ -120,8 +111,7 @@
     <div class="list" id="wait"></div>
   </div>
   <div class="card" id="doneCard" hidden>
-    <h2>Le score</h2>
-    <div id="tally"></div>
+    <h2>Derniers duels</h2>
     <div class="list" id="done"></div>
   </div>
   <div class="card">
@@ -141,14 +131,11 @@
     <p class="mute small">Exemple : 4:10 de jeu, 1 erreur et 1 indice donnent 4:10 + 0:30 + 1:00 = <b>5:40</b>.</p>
     <p class="mute small">Touche une case pour la barrer (✕), touche la croix pour l'enlever. Touche deux fois rapidement une case, vide ou barrée, pour poser un chat : un chat bien placé reste, on ne peut plus l'enlever. Glisse le doigt pour barrer plusieurs cases d'un coup. Un chat avec un cadenas est déjà placé pour t'aider à démarrer.</p>
   </div>
-  <div class="card" id="roomCard" hidden>
+  <div class="card" id="roomCard">
     <h2>Réglages</h2>
+    <p>Tu joues sous le prénom <b id="meName"></b>.</p>
     <p class="mute" id="pushState"></p>
-    <p style="font-weight:800;margin:14px 0 6px">Code du salon</p>
-    <div class="code" id="roomCode"></div>
-    <div class="row" style="margin-top:10px"><button class="ghost" id="invite">Envoyer l'invitation</button></div>
-    <p class="mute small" id="inviteOk"></p>
-    <div class="row" style="margin-top:6px"><button class="ghost" id="leave">Changer de salon</button></div>
+    <div class="row" style="margin-top:6px"><button class="ghost" id="leave">Oublier ce téléphone</button></div>
   </div>
   <p class="mute" style="text-align:center;margin-top:16px">Score = temps + 30 s par erreur + 60 s par indice. Le plus petit gagne. Une erreur fait recommencer la grille.</p>
 </section>
@@ -188,14 +175,14 @@
 <!-- CONFIRM -->
 <section id="confirm" class="hidden">
   <div class="card pop">
-    <h2>Changer de salon ?</h2>
-    <p>Tu quittes ce salon sur ce téléphone. Tes duels restent enregistrés : tu pourras revenir avec le même code et choisir ton prénom.</p>
-    <div class="row"><button class="pri" id="cYes">Changer</button><button class="ghost" id="cNo">Annuler</button></div>
+    <h2>Oublier ce téléphone ?</h2>
+    <p>Ton prénom et la liste de tes adversaires seront effacés de ce téléphone. Tes duels restent enregistrés : pour les retrouver, rouvre chaque lien d'invitation et écris le même prénom.</p>
+    <div class="row"><button class="pri" id="cYes">Oublier</button><button class="ghost" id="cNo">Annuler</button></div>
   </div>
 </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="config.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

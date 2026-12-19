@@ -49,11 +49,11 @@ Dans le dépôt GitHub : **Settings** → **Pages** → Source **Deploy from a b
 ## 5. Jouer
 
 1. Ouvre l'adresse du site dans **Safari** sur l'iPhone, touche **Partager** → **Sur l'écran d'accueil**, puis ouvre le jeu depuis l'icône.
-2. Écris ton prénom, touche **Créer notre salon**, puis **Envoyer l'invitation** à ton amie.
-3. Ton amie ouvre le lien dans Safari, ajoute le jeu à son écran d'accueil, l'ouvre depuis l'icône et écrit son prénom.
-4. Chacune touche **Activer les notifications**.
+2. Écris ton prénom, puis, dans **Inviter quelqu'un**, écris le prénom de la personne et envoie-lui le lien.
+3. En ouvrant le lien, elle arrive directement dans un duel avec toi (et peut à son tour inviter qui elle veut).
+4. Chacun touche **Activer les notifications**.
 
-Sur un nouveau téléphone, rouvre le lien d'invitation et écris le même prénom : tout l'historique revient.
+Chaque invitation crée un duel privé réservé à deux personnes : un lien déjà utilisé ne laisse entrer personne d'autre. Sur un nouveau téléphone, rouvre le lien d'invitation et écris le même prénom pour retrouver le duel.
 
 ## Bon à savoir
 

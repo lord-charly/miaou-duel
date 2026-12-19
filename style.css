@@ -125,3 +125,8 @@ button[disabled]{opacity:.45;cursor:default}
 #board.shake{animation:shake .45s}
 @keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 @media(prefers-reduced-motion:reduce){#board.shake,.q.bad{animation:none}}
+
+.it.opp{cursor:default}
+.it.opp>span:first-child{min-width:0}
+button.sm{min-height:40px;padding:8px 14px;border-radius:999px;font-size:15px;flex:none}
+.row.nowrap{flex-wrap:nowrap;gap:6px}

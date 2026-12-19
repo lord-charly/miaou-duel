@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='17';
+const VERSION='18';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -108,8 +108,12 @@ const newSeed=()=>Math.floor(Math.random()*2**31);
 
 /* ---------- state ---------- */
 let S=null, diff=store.get('diff',1), mode=store.get('mode','cats'), tick=null, endId=null;
-let me=store.get('me',null); // {room, player}
-let uid=me?me.player:null, duels=new Map(), results=new Map(), names={}, loaded=false, lastHome='home';
+// profil (un prénom) + un salon privé par adversaire
+let profile=store.get('profile',null);           // {name}
+let rooms=store.get('rooms',null);                // [{room, player, invited?, at?}]
+if(!Array.isArray(rooms)){const old=store.get('me',null);rooms=old&&old.room?[{room:old.room,player:old.player}]:[];store.set('rooms',rooms)}
+if(!profile&&rooms.length){profile={name:store.get('name','')||''};store.set('profile',profile)}
+let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home';
 
 function setDiff(d){diff=d;store.set('diff',d);for(const b of $('diffSeg').children)b.setAttribute('aria-pressed',b.dataset.d==d)}
 setDiff(diff);
@@ -119,7 +123,7 @@ const SECTIONS=['join','home','game','end','confirm'];
 const visible=id=>!$(id).classList.contains('hidden');
 function show(id){for(const s of SECTIONS)$(s).classList.toggle('hidden',s!==id);window.scrollTo(0,0);
   if(id==='home'||id==='join')lastHome=id;if(id==='home')renderHome();if(id==='join')renderJoin()}
-const goHome=()=>show(me?'home':'join');
+const goHome=()=>show(profile?'home':'join');
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),4500);try{navigator.vibrate?.([80,60,80])}catch(e){}}
 
 /* ---------- server ---------- */
@@ -129,8 +133,6 @@ async function rpc(fn,args){
   const txt=await r.text();let body=null;try{body=txt?JSON.parse(txt):null}catch(e){}
   if(!r.ok){const err=new Error((body&&body.message)||txt||('HTTP '+r.status));err.status=r.status;throw err}
   return body}
-function notifyOthers(duel){if(!ONLINE||!me)return;
-  fetch(`${CFG.supabaseUrl}/functions/v1/notify`,{method:'POST',headers:headers(),body:JSON.stringify({room:me.room,player:me.player,duel})}).catch(()=>{})}
 
 /* ---------- game ---------- */
 function start(seed,d,duelId,daily){
@@ -145,7 +147,7 @@ function save(){if(!S)return;const g=games();const k=gameKey();if(S.done)delete 
 function openGame(){show('game');$('gTitle').textContent=(S.duelId?'Duel · ':S.daily?'Grille du jour · ':'')+NAMES_D[S.d];renderVs();render();run()}
 function renderVs(){const v=$('vs');const x=S&&S.duelId&&info(S.duelId);
   if(x&&x.opp){v.classList.remove('hidden');v.innerHTML=`<b>${esc(nm(x.oid))}</b> a fait ${esc(detail(x.opp))} → score à battre <b>${fs(x.opp)}</b>`}
-  else if(S&&S.duelId){v.classList.remove('hidden');v.textContent='Ton amie recevra ce défi dès que tu auras fini.'}
+  else if(S&&S.duelId){v.classList.remove('hidden');v.textContent='Ton adversaire recevra ce défi dès que tu auras fini.'}
   else v.classList.add('hidden')}
 function run(){clearInterval(tick);tick=setInterval(()=>{if(!S||S.done||document.hidden||!visible('game'))return;S.t++;$('sTime').textContent=fmt(S.t);if(S.t%5===0)save()},1000)}
 
@@ -215,57 +217,72 @@ $('tAssist').onclick=()=>{store.set('assist2',!store.get('assist2',false));rende
 $('back').onclick=()=>{save();goHome()};
 
 /* ---------- duels ---------- */
-const nm=id=>id===uid?'Toi':(names[id]||'Ton amie');
+// chaque adversaire = un salon privé à deux ; on peut en avoir plusieurs
+const isMe=id=>rooms.some(r=>r.player===id);
+const roomPlayer=room=>rooms.find(r=>r.room===room)?.player;
+const nm=id=>isMe(id)?'Toi':(names[id]||'Ton adversaire');
 function per(){const p={};for(const [,r] of results){if(!r||typeof r.duel!=='string'||typeof r.u!=='string')continue;(p[r.duel]??={})[r.u]={t:num(r.t,86400),m:num(r.m,999),h:num(r.h,99),at:+r.at||0}}return p}
 function all(){const p=per();const out=[];
   for(const [id,x] of duels){if(!x||!(x.d>=0&&x.d<=2)||typeof x.s!=='number')continue;
-    const rs=p[id]||{};const oid=Object.keys(rs).find(u=>u!==uid)||(x.by!==uid&&typeof x.by==='string'?x.by:null);
-    out.push({id,s:x.s,d:x.d,by:x.by,at:+x.at||0,mine:rs[uid]||null,opp:oid?rs[oid]||null:null,oid})}
+    const rs=p[id]||{};const meId=Object.keys(rs).find(isMe);
+    const oid=Object.keys(rs).find(u=>!isMe(u))||(!isMe(x.by)&&typeof x.by==='string'?x.by:null)||opponentOf(x.room)?.id||null;
+    out.push({id,room:x.room,s:x.s,d:x.d,by:x.by,at:+x.at||0,mine:meId?rs[meId]:null,opp:oid?rs[oid]||null:null,oid})}
   return out.sort((a,b)=>b.at-a.at)}
 const info=id=>all().find(x=>x.id===id);
 const verdict=x=>{const a=score(x.mine),b=score(x.opp);return a<b?'w':a>b?'l':'e'};
 const when=t=>{if(!t)return'';const d=new Date(t);return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
+const opponentOf=room=>(roomPlayers.get(room)||[]).find(p=>!isMe(p.id));
 
 function renderHome(){
   const sg=games().solo;$('resumeCard').hidden=!sg;if(sg)$('resumeTxt').textContent=`${NAMES_D[sg.d]} · ${fmt(sg.t)} · ${sg.m} erreur${sg.m>1?'s':''}`;
   const db_=store.get('dailyBest',{})[today()];$('dailyTxt').textContent=db_?`Réussie aujourd'hui en ${fs(db_)}. Une nouvelle grille arrive demain.`:'Une grille Moyenne différente chaque jour.';
-  $('newDuel').hidden=!me;$('duelHelp').textContent=me?'Tu joues une grille, ton amie reçoit une notification et joue exactement la même.':'Rejoins un salon pour jouer en duel.';
-  $('roomCard').hidden=!me;
-  if(!me)return;
-  $('hello').textContent=names[uid]?`Coucou ${names[uid]} !`:'Puzzle de chats, en duel à distance';
-  $('roomCode').textContent=me.room;renderPush();
-  $('inviteHome').hidden=!(loaded&&Object.keys(names).length<2);if(!$('friendName').value)$('friendName').value=store.get('friendName','');
+  $('hello').textContent=profile?.name?`Coucou ${profile.name} !`:'Puzzle de chats, en duel à distance';
+  $('meName').textContent=profile?.name||'';
+  renderPush();
   const L=all(),seen=store.get('seen',{}),g=games();
-  const todo=L.filter(x=>!x.mine&&(x.opp||x.by===uid)),wait=L.filter(x=>x.mine&&!x.opp),done=L.filter(x=>x.mine&&x.opp);
+  // adversaires
+  const opps=rooms.map(r=>{const o=opponentOf(r.room);const D=L.filter(x=>x.room===r.room&&x.mine&&x.opp);
+    return{r,o,w:D.filter(x=>verdict(x)==='w').length,l:D.filter(x=>verdict(x)==='l').length,last:Math.max(r.at||0,...L.filter(x=>x.room===r.room).map(x=>x.at))}}).sort((a,b)=>(!!b.o-!!a.o)||b.last-a.last);
+  $('opps').innerHTML=opps.length?opps.map(({r,o,w,l})=>o
+    ?`<div class="it opp"><span><b>${esc(o.name||'Ton adversaire')}</b><small>Toi ${w} – ${l} ${esc(o.name||'')}</small></span><button class="pri sm" data-duel="${esc(r.room)}">Défier</button></div>`
+    :`<div class="it opp e"><span><b>${esc(r.invited||'Ton invitation')}</b><small>n'a pas encore ouvert ton lien</small></span><span class="row nowrap"><button class="ghost sm" data-resend="${esc(r.room)}">Renvoyer</button><button class="ghost sm" data-cancel="${esc(r.room)}" aria-label="Annuler l'invitation">✕</button></span></div>`).join('')
+    :'<p class="mute">Invite quelqu\'un ci-dessous pour commencer ton premier duel.</p>';
+  const todo=L.filter(x=>!x.mine&&(x.opp||isMe(x.by))),wait=L.filter(x=>x.mine&&!x.opp),done=L.filter(x=>x.mine&&x.opp);
   $('todoCard').hidden=!todo.length;
   $('todo').innerHTML=todo.map(x=>{const cur=g[x.id];
-    const t=x.opp?`Défi de ${esc(nm(x.oid))}${seen['c:'+x.id]?'':'<span class="new">nouveau</span>'}`:'Ton défi, pas fini';
+    const t=x.opp?`Défi de ${esc(nm(x.oid))}${seen['c:'+x.id]?'':'<span class="new">nouveau</span>'}`:`Ton défi contre ${esc(nm(x.oid))}, pas fini`;
     const sub=x.opp?`${NAMES_D[x.d]} · score à battre ${fs(x.opp)}`:`${NAMES_D[x.d]} · ${cur?fmt(cur.t)+' de jeu':'à commencer'}`;
     return `<button class="it" data-play="${esc(x.id)}"><span><b>${t}</b><small>${sub}</small></span><em>${cur?'Reprendre':'Jouer'}</em></button>`}).join('');
   $('waitCard').hidden=!wait.length;
-  $('wait').innerHTML=wait.map(x=>`<button class="it e" data-see="${esc(x.id)}"><span><b>${x.oid?esc(nm(x.oid))+' doit jouer':'Ton amie doit jouer'}</b><small>${NAMES_D[x.d]} · ton score ${fs(x.mine)} · ${when(x.at)}</small></span><em>Attente</em></button>`).join('');
+  $('wait').innerHTML=wait.map(x=>`<button class="it e" data-see="${esc(x.id)}"><span><b>${esc(nm(x.oid))} doit jouer</b><small>${NAMES_D[x.d]} · ton score ${fs(x.mine)} · ${when(x.at)}</small></span><em>Attente</em></button>`).join('');
   $('doneCard').hidden=!done.length;
-  const w=done.filter(x=>verdict(x)==='w').length,l=done.filter(x=>verdict(x)==='l').length;
-  $('tally').innerHTML=done.length?`<div class="score"><div><b>${w}</b><span>Toi</span></div><div>–</div><div><b>${l}</b><span>${esc(nm(done[0].oid))}</span></div></div>`:'';
   $('done').innerHTML=done.slice(0,12).map(x=>{const v=verdict(x);const nw=seen['r:'+x.id]?'':'<span class="new">nouveau</span>';
     return `<button class="it ${v}" data-see="${esc(x.id)}"><span><b>${v==='w'?'Gagné':v==='l'?'Perdu':'Égalité'} contre ${esc(nm(x.oid))}${nw}</b><small>${NAMES_D[x.d]} · ${fs(x.mine)} contre ${fs(x.opp)}</small></span><em>${v==='w'?'V':v==='l'?'D':'N'}</em></button>`}).join('');
 }
 for(const id of['todo','wait','done'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.play)play(b.dataset.play);else if(b.dataset.see)showResult(b.dataset.see)});
+$('opps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.duel)newDuel(b.dataset.duel);
+  else if(b.dataset.resend){const r=rooms.find(x=>x.room===b.dataset.resend);if(r)share(r.room,r.invited,null)}
+  else if(b.dataset.cancel){rooms=rooms.filter(x=>x.room!==b.dataset.cancel);saveRooms();renderHome()}});
 
 function play(id){const x=info(id);if(!x)return;if(x.mine)return showResult(id);
   markSeen('c:'+id);const g=games()[id];if(g){S=g;openGame()}else start(x.s,x.d,id)}
 
-async function newDuel(){if(!me)return;const b=$('newDuel');b.disabled=true;$('again').disabled=true;
+let creating=false;
+async function newDuel(room){const player=roomPlayer(room);if(!player||creating)return;creating=true;
   const seed=newSeed();
-  try{const id=await rpc('mdk_new_duel',{p_room:me.room,p_player:me.player,p_seed:seed,p_d:diff});
-    duels.set(id,{s:seed,d:diff,by:uid,at:Date.now()});start(seed,diff,id)}
-  catch(e){toast(e.status?"Le salon a refusé : "+e.message:"Pas de connexion. Réessaie quand tu as du réseau.")}
-  finally{b.disabled=false;$('again').disabled=false}}
+  try{const id=await rpc('mdk_new_duel',{p_room:room,p_player:player,p_seed:seed,p_d:diff});
+    duels.set(id,{room,s:seed,d:diff,by:player,at:Date.now()});start(seed,diff,id)}
+  catch(e){toast(e.status?"Le duel a été refusé : "+e.message:"Pas de connexion. Réessaie quand tu as du réseau.")}
+  finally{creating=false}}
 
-async function sendResult(r){try{await rpc('mdk_result',{p_room:me.room,p_player:me.player,p_duel:r.duel,p_t:r.t,p_m:r.m,p_h:r.h});notifyOthers(r.duel);return true}
+function notifyOthers(room,player,duel){if(!ONLINE)return;
+  fetch(`${CFG.supabaseUrl}/functions/v1/notify`,{method:'POST',headers:headers(),body:JSON.stringify({room,player,duel})}).catch(()=>{})}
+async function sendResult(r){const room=r.room||duels.get(r.duel)?.room;if(!room)return false;
+  try{await rpc('mdk_result',{p_room:room,p_player:r.u,p_duel:r.duel,p_t:r.t,p_m:r.m,p_h:r.h});notifyOthers(room,r.u,r.duel);return true}
   catch(e){return !!e.status&&e.status<500&&/introuvable|inconnu/.test(e.message)?true:false}} // perdu côté serveur : on n'insiste pas
-async function flush(){if(!me)return;const p=store.get('pending',[]);if(!p.length)return;const left=[];
+async function flush(){if(!rooms.length)return;const p=store.get('pending',[]);if(!p.length)return;const left=[];
   for(const r of p)if(!await sendResult(r))left.push(r);store.set('pending',left);if(left.length<p.length)refresh()}
 
 async function finish(){
@@ -274,8 +291,9 @@ async function finish(){
     $('eTxt').textContent=`Ton score : ${fs(mine)} (${detail(mine)}).`;
     if(S.daily){const b=store.get('dailyBest',{});if(!b[S.daily]||score(mine)<score(b[S.daily]))b[S.daily]=mine;store.set('dailyBest',b)}
     $('again').textContent='Nouvelle partie';show('end');return}
-  const r={duel:S.duelId,u:uid,t:mine.t,m:mine.m,h:mine.h,at:Date.now()};
-  results.set(S.duelId+'_'+uid,r);markSeen('r:'+S.duelId);
+  const room=duels.get(S.duelId)?.room,u=roomPlayer(room);
+  const r={duel:S.duelId,room,u,t:mine.t,m:mine.m,h:mine.h,at:Date.now()};
+  results.set(S.duelId+'_'+u,r);markSeen('r:'+S.duelId);
   showResult(S.duelId);
   if(!await sendResult(r)){store.set('pending',[...store.get('pending',[]),r]);toast("Résultat gardé sur ce téléphone, il partira dès que le réseau revient.")}
   else refresh()
@@ -287,11 +305,10 @@ function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen
     $('eBars').innerHTML=bars([['Toi',x.mine],[nm(x.oid),x.opp]]);
     $('eTxt').textContent=`Toi : ${detail(x.mine)}. ${nm(x.oid)} : ${detail(x.opp)}.`}
   else{$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',x.mine]]);
-    $('eTxt').textContent=`Ton score : ${fs(x.mine)} (${detail(x.mine)}). ${x.oid?nm(x.oid):'Ton amie'} reçoit le défi, et tu verras son résultat ici dès qu'elle aura fini.`}
+    $('eTxt').textContent=`Ton score : ${fs(x.mine)} (${detail(x.mine)}). ${nm(x.oid)} reçoit le défi, et tu verras son résultat ici dès que ce sera joué.`}
   $('again').textContent=x.opp?'Revanche':'Nouveau défi';show('end')}
-$('again').onclick=()=>{if(endId&&me)newDuel();else start(newSeed(),diff,null)};
+$('again').onclick=()=>{const room=endId&&info(endId)?.room;if(room&&roomPlayer(room))newDuel(room);else start(newSeed(),diff,null)};
 $('home2').onclick=goHome;
-$('newDuel').onclick=newDuel;
 $('newSolo').onclick=$('jSolo').onclick=()=>start(newSeed(),diff,null);
 $('resume').onclick=()=>{const g=games().solo;if(g){S=g;openGame()}};
 function today(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
@@ -301,7 +318,7 @@ $('daily').onclick=()=>{const t=today();const g=games().daily;if(g&&g.daily===t)
 function markSeen(k){const s=store.get('seen',{});if(!s[k]){s[k]=Date.now();store.set('seen',s)}}
 function events(){const out=[];for(const x of all()){
   if(!x.mine&&x.opp)out.push(['c:'+x.id,`${nm(x.oid)} t'a lancé un défi (${NAMES_D[x.d]}) !`]);
-  if(x.mine&&x.opp&&x.by===uid)out.push(['r:'+x.id,`${nm(x.oid)} a joué ton défi : ${verdict(x)==='w'?'tu gagnes !':verdict(x)==='l'?'elle gagne.':'égalité !'}`])}
+  if(x.mine&&x.opp&&isMe(x.by))out.push(['r:'+x.id,`${nm(x.oid)} a joué ton défi : ${verdict(x)==='w'?'tu gagnes !':verdict(x)==='l'?nm(x.oid)+' gagne.':'égalité !'}`])}
   return out}
 function alerts(){const notified=store.get('notified',{});const ev=events().filter(([k])=>!notified[k]);
   if(ev.length){toast(ev.length===1?ev[0][1]:`${ev.length} nouveautés dans tes duels !`);for(const [k] of ev)notified[k]=1;store.set('notified',notified)}
@@ -311,93 +328,107 @@ function alerts(){const notified=store.get('notified',{});const ev=events().filt
 /* ---------- sync ---------- */
 function setNet(t){$('net').textContent=t;$('netCard').hidden=!t}
 let busy=false;
-async function refresh(){if(!me||busy)return;busy=true;
-  try{const st=await rpc('mdk_state',{p_room:me.room,p_player:me.player});
-    names={};for(const p of st.players||[])if(p&&typeof p.id==='string')names[p.id]=String(p.name||'').slice(0,16);
-    duels=new Map((st.duels||[]).map(d=>[d.id,{s:+d.seed,d:+d.d,by:d.by,at:+d.at}]));
-    const m=new Map((st.results||[]).map(r=>[r.duel+'_'+r.player,{duel:r.duel,u:r.player,t:r.t,m:r.m,h:r.h,at:+r.at}]));
-    for(const r of store.get('pending',[]))if(!m.has(r.duel+'_'+uid))m.set(r.duel+'_'+uid,r);
-    results=m;loaded=true;setNet('');
+async function refresh(){if(!rooms.length||busy||!ONLINE)return;busy=true;
+  try{const res=await Promise.all(rooms.map(r=>rpc('mdk_state',{p_room:r.room,p_player:r.player}).then(st=>({r,st}),e=>({r,e}))));
+    const gone=res.filter(x=>x.e&&x.e.status&&/inconnu|invalide/.test(x.e.message)).map(x=>x.r.room);
+    if(gone.length){rooms=rooms.filter(r=>!gone.includes(r.room));saveRooms()}
+    const ok=res.filter(x=>x.st);
+    if(!ok.length&&res.some(x=>x.e&&!gone.includes(x.r.room)))throw new Error('net');
+    const nN={},nP=new Map(),nD=new Map(),nR=new Map();
+    for(const {r,st} of ok){const ps=[];
+      for(const p of st.players||[])if(p&&typeof p.id==='string'){const n=String(p.name||'').slice(0,16);nN[p.id]=n;ps.push({id:p.id,name:n})}
+      nP.set(r.room,ps);
+      for(const d of st.duels||[])if(d&&typeof d.id==='string')nD.set(d.id,{room:r.room,s:+d.seed,d:+d.d,by:d.by,at:+d.at});
+      for(const x of st.results||[])if(x&&typeof x.duel==='string')nR.set(x.duel+'_'+x.player,{duel:x.duel,u:x.player,t:x.t,m:x.m,h:x.h,at:+x.at})}
+    for(const r of store.get('pending',[]))if(r&&!nR.has(r.duel+'_'+r.u))nR.set(r.duel+'_'+r.u,r);
+    // les salons d'un autre téléphone gardés ici quand le réseau manque
+    for(const {r,e} of res)if(e&&!gone.includes(r.room)){nP.set(r.room,roomPlayers.get(r.room)||[]);for(const [id,d] of duels)if(d.room===r.room)nD.set(id,d)}
+    names=nN;roomPlayers=nP;duels=nD;results=nR;loaded=true;
+    if(profile&&!profile.name){const n=names[rooms[0]?.player];if(n){profile.name=n;store.set('profile',profile)}}
+    setNet(res.some(x=>x.e&&!gone.includes(x.r.room))?"Une partie de tes duels n'a pas pu être mise à jour.":'');
     if(visible('home'))renderHome();
     if(visible('end')&&endId)showResult(endId);
     if(visible('game'))renderVs();
     alerts();
-  }catch(e){
-    if(e.status&&/inconnu|invalide/.test(e.message)){store.set('me',null);me=null;uid=null;toast("Ce salon n'existe plus sur ce téléphone, rejoins-le à nouveau.");goHome()}
-    else setNet(loaded?"Pas de réseau : les duels affichés peuvent dater un peu.":"Le tableau des duels ne répond pas. Vérifie ta connexion.")}
+  }catch(e){setNet(loaded?"Pas de réseau : les duels affichés peuvent dater un peu.":"Le tableau des duels ne répond pas. Vérifie ta connexion.")}
   finally{busy=false}}
 setInterval(()=>{if(!document.hidden&&!visible('game'))refresh()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();flush()}});
 addEventListener('online',flush);
 
-/* ---------- join ---------- */
+/* ---------- profil, invitations ---------- */
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function roomCode(){const a=crypto.getRandomValues(new Uint8Array(12));let s='CHAT';for(let i=0;i<12;i++){if(i%4===0)s+='-';s+=ALPH[a[i]%ALPH.length]}return s}
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,40);
 const normName=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-const netErr=e=>e&&e.status?e.message:"Pas de connexion. Réessaie quand tu as du réseau.";
+const netErr=e=>e&&e.status?(/complet/.test(e.message)?"Ce duel est déjà complet : ce lien était pour quelqu'un d'autre.":e.message):"Pas de connexion. Réessaie quand tu as du réseau.";
+function saveRooms(){store.set('rooms',rooms)}
 let invite=null; // {room, players:[{id,name}]}
 function jErr(t){const e=$('jErr');e.textContent=t||'';e.classList.toggle('hidden',!t)}
 function renderJoin(){
   $('installCard').hidden=!(isIOS&&!standalone);
-  $('installNote').textContent=invite?"Le lien de ton amie est gardé : dans le jeu installé, tu n'auras qu'à écrire ton prénom.":"C'est dans le jeu installé que les notifications marchent.";
+  $('installNote').textContent=invite?"Ton invitation est gardée : dans le jeu installé, tu arriveras directement dans le duel.":"C'est dans le jeu installé que les notifications marchent.";
   if(!$('jName').value)$('jName').value=store.get('name','');
   const hosts=invite?invite.players.map(p=>p.name).filter(Boolean):[];
-  $('jTitle').textContent=invite?(hosts.length?`${hosts.join(' et ')} ${hosts.length>1?"t'invitent":"t'invite"} à jouer !`:'Rejoins le salon'):'Joue avec ton amie';
-  $('jText').textContent=invite?"Écris ton prénom et c'est parti. Si tu as déjà joué sur un autre téléphone, écris le même prénom pour retrouver tes duels.":"Crée votre salon, puis envoie le lien d'invitation à ton amie.";
-  $('jGo').textContent=invite?"C'est parti !":'Créer notre salon';
-  $('jOther').hidden=!invite;$('jCodeBox').hidden=!!invite;
-  $('jGo').disabled=!ONLINE;
+  $('jTitle').textContent=invite&&hosts.length?`${hosts[0]} t'invite à jouer !`:'Bienvenue !';
+  $('jText').textContent=invite?"Écris ton prénom et c'est parti. Tu pourras ensuite inviter qui tu veux.":"Écris ton prénom pour jouer, puis invite qui tu veux à un duel.";
+  $('jGo').disabled=!ONLINE&&!!invite;
   if(!ONLINE)jErr("Le mode duel n'est pas encore configuré sur ce site. La partie solo marche déjà.")}
-function enter(room,player){me={room,player};uid=player;invite=null;store.set('me',me);history.replaceState(null,'',location.pathname);show('home');refresh();flush()}
-async function loadInvite(room){room=normRoom(room);if(room.length<10){jErr('Ce code de salon est trop court. Colle le code reçu en entier.');return}
-  jErr('');try{const list=await rpc('mdk_room',{p_room:room});
-    if(!list||!list.length){invite=null;jErr("Ce lien d'invitation ne correspond à aucun salon. Demande un nouveau lien à ton amie.")}
-    else invite={room,players:list.filter(p=>p&&typeof p.id==='string').map(p=>({id:p.id,name:String(p.name||'').slice(0,16)}))}}
-  catch(e){jErr(netErr(e))}
-  renderJoin()}
+async function loadInvite(room){room=normRoom(room);if(room.length<10)return null;
+  try{const list=await rpc('mdk_room',{p_room:room});
+    if(!list||!list.length){jErr("Ce lien d'invitation ne correspond à aucun duel. Demande un nouveau lien.");return null}
+    invite={room,players:list.filter(p=>p&&typeof p.id==='string').map(p=>({id:p.id,name:String(p.name||'').slice(0,16)}))};return invite}
+  catch(e){jErr(netErr(e));return null}
+  finally{renderJoin()}}
+// entrer dans le duel d'une invitation (ou y revenir avec le même prénom)
+async function joinRoom(inv,name){
+  if(rooms.some(r=>r.room===inv.room))return true;
+  const same=inv.players.find(p=>normName(p.name)===normName(name));
+  const id=same?same.id:await rpc('mdk_join',{p_room:inv.room,p_name:name,p_player:null});
+  rooms.push({room:inv.room,player:id,at:Date.now()});saveRooms();subscribeRoom(inv.room);return true}
+function setProfile(n){profile={name:n.trim().slice(0,16)};store.set('profile',profile);store.set('name',profile.name)}
 $('jGo').onclick=async()=>{const n=$('jName').value.trim();if(!n){jErr("Écris d'abord ton prénom.");$('jName').focus();return}
-  store.set('name',n);jErr('');$('jGo').disabled=true;
-  try{let room,id;
-    if(invite){room=invite.room;const same=invite.players.find(p=>normName(p.name)===normName(n));
-      id=same?same.id:await rpc('mdk_join',{p_room:room,p_name:n,p_player:null})}
-    else{room=roomCode();id=await rpc('mdk_join',{p_room:room,p_name:n,p_player:null})}
-    enter(room,id)}
+  jErr('');$('jGo').disabled=true;
+  try{if(invite)await joinRoom(invite,n);setProfile(n);const host=invite?.players[0]?.name;invite=null;
+    history.replaceState(null,'',location.pathname);show('home');refresh();flush();if(host)toast(`Tu es en duel avec ${host} !`)}
   catch(e){jErr(netErr(e))}
-  finally{$('jGo').disabled=!ONLINE}};
+  finally{$('jGo').disabled=false}};
 $('jName').addEventListener('keydown',e=>{if(e.key==='Enter')$('jGo').click()});
-$('jJoin').onclick=()=>loadInvite($('jRoom').value);
-$('jOwn').onclick=e=>{e.preventDefault();invite=null;jErr('');history.replaceState(null,'',location.pathname);renderJoin()};
 
-function inviteUrl(friend){let u=location.origin+location.pathname+'?salon='+encodeURIComponent(me.room);if(friend)u+='&ami='+encodeURIComponent(friend.slice(0,16));return u}
-async function sendInvite(okEl,friend){const url=inviteUrl(friend);
-  const txt=`${friend?friend+', viens':'Viens'} jouer à Miaou Duel avec moi ! Touche le lien, tu arrives direct dans notre partie :`;
-  try{if(navigator.share){await navigator.share({text:txt,url});return}await navigator.clipboard.writeText(txt+'\n'+url);$(okEl).textContent='Lien copié ! Colle-le dans Messages.'}
-  catch(e){if(e&&e.name==='AbortError')return;$(okEl).textContent='Lien : '+url}}
-const otherName=()=>Object.entries(names).find(([id])=>id!==uid)?.[1]||'';
-$('invite').onclick=()=>sendInvite('inviteOk',otherName());
-$('invite2').onclick=()=>{const f=$('friendName').value.trim();store.set('friendName',f);sendInvite('invite2Ok',f)};
+const inviteUrl=(room,friend)=>location.origin+location.pathname+'?salon='+encodeURIComponent(room)+(friend?'&ami='+encodeURIComponent(friend.slice(0,16)):'');
+async function share(room,friend,okEl){const url=inviteUrl(room,friend);
+  const txt=`${friend?friend+', viens':'Viens'} jouer à Miaou Duel avec moi ! Touche le lien, tu arrives direct dans notre duel :`;
+  try{if(navigator.share){await navigator.share({text:txt,url});return}await navigator.clipboard.writeText(txt+'\n'+url);toast('Lien copié ! Colle-le dans Messages.')}
+  catch(e){if(e&&e.name==='AbortError')return;if(okEl)$(okEl).textContent='Lien : '+url}}
+$('invite2').onclick=async()=>{if(!profile||!ONLINE)return;const f=$('friendName').value.trim();const b=$('invite2');b.disabled=true;$('invite2Ok').textContent='';
+  try{const room=roomCode();const id=await rpc('mdk_join',{p_room:room,p_name:profile.name||'Moi',p_player:null});
+    rooms.push({room,player:id,invited:f,at:Date.now()});saveRooms();subscribeRoom(room);$('friendName').value='';renderHome();
+    await share(room,f,'invite2Ok');refresh()}
+  catch(e){$('invite2Ok').textContent=netErr(e)}
+  finally{b.disabled=false}};
 $('friendName').addEventListener('keydown',e=>{if(e.key==='Enter')$('invite2').click()});
 $('leave').onclick=()=>show('confirm');
 $('cNo').onclick=()=>show('home');
-$('cYes').onclick=()=>{store.set('me',null);me=null;uid=null;duels=new Map();results=new Map();names={};show('join')};
+$('cYes').onclick=()=>{store.set('profile',null);store.set('rooms',[]);store.set('me',null);profile=null;rooms=[];duels=new Map();results=new Map();names={};roomPlayers=new Map();show('join')};
 
 /* ---------- push notifications ---------- */
 const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 function b64u(s){const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
-function renderPush(){const box=$('pushBox'),t=$('pushTxt'),b=$('pushBtn'),st=$('pushState');let msg='',show=false,btn=false;
+function renderPush(){const box=$('pushBox'),t=$('pushTxt'),b=$('pushBtn'),st=$('pushState');let msg='',show_=false,btn=false;
   if(!CFG.vapidPublicKey){msg='';}
-  else if(isIOS&&!standalone){msg="Pour être prévenue quand ton amie joue, installe le jeu : touche Partager en bas de Safari, puis « Sur l'écran d'accueil », puis ouvre Miaou Duel depuis l'icône. Tu retrouveras directement ta partie.";show=true}
+  else if(isIOS&&!standalone){msg="Pour être prévenu·e quand on te défie, installe le jeu : touche Partager en bas de Safari, puis « Sur l'écran d'accueil », puis ouvre Miaou Duel depuis l'icône. Tu retrouveras directement tes duels.";show_=true}
   else if(!canPush)msg="Ce navigateur ne sait pas recevoir de notifications. Le jeu te préviendra à l'ouverture.";
-  else if(Notification.permission==='denied'){msg="Les notifications sont bloquées. Réactive-les dans Réglages → Notifications → Miaou Duel.";show=true}
-  else if(Notification.permission==='granted'&&store.get('pushOk',false))msg='Notifications activées : tu es prévenue quand ton amie joue.';
-  else{msg="Sois prévenue dès que ton amie joue, même quand le jeu est fermé.";show=true;btn=true}
-  box.hidden=!show;t.textContent=msg;b.hidden=!btn;st.textContent=msg}
+  else if(Notification.permission==='denied'){msg="Les notifications sont bloquées. Réactive-les dans Réglages → Notifications → Miaou Duel.";show_=true}
+  else if(Notification.permission==='granted'&&store.get('pushOk',false))msg='Notifications activées : tu es prévenu·e quand on te défie ou qu\'on joue ton défi.';
+  else{msg="Sois prévenu·e dès qu'on te défie, même quand le jeu est fermé.";show_=true;btn=true}
+  box.hidden=!show_;t.textContent=msg;b.hidden=!btn;st.textContent=msg}
+async function currentSub(){const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapidPublicKey)})}
+async function subscribeRoom(room){try{if(!canPush||!store.get('pushOk',false)||Notification.permission!=='granted')return;const r=rooms.find(x=>x.room===room);if(!r)return;
+  const sub=await currentSub();await rpc('mdk_subscribe',{p_room:r.room,p_player:r.player,p_sub:sub.toJSON()})}catch(e){}}
 $('pushBtn').onclick=async()=>{try{
   const perm=await Notification.requestPermission();if(perm!=='granted'){renderPush();return}
-  const reg=await navigator.serviceWorker.ready;
-  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapidPublicKey)});
-  await rpc('mdk_subscribe',{p_room:me.room,p_player:me.player,p_sub:sub.toJSON()});
+  const sub=await currentSub();
+  for(const r of rooms)await rpc('mdk_subscribe',{p_room:r.room,p_player:r.player,p_sub:sub.toJSON()});
   store.set('pushOk',true);toast('Notifications activées !')}
   catch(e){toast("Impossible d'activer les notifications : "+(e.message||e))}
   renderPush()};
@@ -407,9 +438,12 @@ navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data==='refresh')
 
 /* ---------- boot ---------- */
 {const q=new URLSearchParams(location.search);const d=q.get('duel');
- const g=games();
- try{goHome()}catch(e){for(const x of document.querySelectorAll('main>section'))x.classList.add('hidden');(document.getElementById(me?'home':'join')||document.querySelector('main>section'))?.classList.remove('hidden')}
- const sal=q.get('salon'),ami=(q.get('ami')||'').trim().slice(0,16);
- if(!me&&sal&&ONLINE){$('jRoom').value=normRoom(sal);loadInvite(sal).then(()=>{if(invite&&ami){$('jName').value=ami;$('jGo').click()}})}
- if(me){refresh().then(()=>{if(d&&info(d))play(d)});flush()}}
+ try{goHome()}catch(e){for(const x of document.querySelectorAll('main>section'))x.classList.add('hidden');(document.getElementById(profile?'home':'join')||document.querySelector('main>section'))?.classList.remove('hidden')}
+ const sal=normRoom(q.get('salon')||''),ami=(q.get('ami')||'').trim().slice(0,16);
+ if(sal&&ONLINE){
+   if(profile&&rooms.some(r=>r.room===sal)){history.replaceState(null,'',location.pathname)}
+   else loadInvite(sal).then(async inv=>{if(!inv)return;
+     if(profile){try{await joinRoom(inv,profile.name);invite=null;history.replaceState(null,'',location.pathname);toast(`Tu es en duel avec ${inv.players[0]?.name||'ton adversaire'} !`);show('home');refresh()}catch(e){toast(netErr(e))}}
+     else if(ami){$('jName').value=ami;$('jGo').click()}})}
+ if(rooms.length){refresh().then(()=>{if(d&&info(d))play(d)});flush()}}
 }
