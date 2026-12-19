@@ -111,16 +111,17 @@ function renderVs(){const v=$('vs');const x=S&&S.duelId&&info(S.duelId);
   else v.classList.add('hidden')}
 function run(){clearInterval(tick);tick=setInterval(()=>{if(!S||S.done||document.hidden||!visible('game'))return;S.t++;$('sTime').textContent=fmt(S.t);if(S.t%5===0)save()},1000)}
 
+let justPlaced=-1;
 const catsOn=()=>S.mark.map((v,i)=>v===2?i:-1).filter(i=>i>=0);
 function render(){const N=S.N,cats=catsOn();
   const blocked=i=>cats.some(c=>c!==i&&touches(N,S.reg,c,i));
   let h='';
   for(let i=0;i<N*N;i++){const r=Math.floor(i/N),c=i%N,k=S.reg[i];
     const st=[`background:${ZONES[k]}`];
-        const v=S.mark[i],cls=['q'];if(S.giv.includes(i))cls.push('lock');if(S.hinted.includes(i))cls.push('hint');
+        const v=S.mark[i],cls=['q'];if(S.giv.includes(i))cls.push('lock');if(S.hinted.includes(i))cls.push('hint');if(i===justPlaced)cls.push('newcat');
     const inner=v===2?cat('#fff4e6'):v===1?'<span class="xm">✕</span>':(blocked(i)&&store.get('assist2',false)?'<span class="dot"></span>':'');
     h+=`<button class="${cls.join(' ')}" data-i="${i}" style="${st.join(';')}" aria-label="Ligne ${r+1} colonne ${c+1}${v===2?' : chat':v===1?' : barrée':''}">${inner}</button>`}
-  const b=$('board');b.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;b.innerHTML=h;
+  const b=$('board');b.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;b.innerHTML=h;justPlaced=-1;
   $('sTime').textContent=fmt(S.t);
   $('sHearts').innerHTML=[...Array(HEARTS)].map((_,k)=>`<svg viewBox="0 0 24 24" class="hrt${k<HEARTS-S.m?'':' off'}"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.4 2.3 4.5 6 4.5c2.2 0 3.6 1.2 4.4 2.4h3.2c.8-1.2 2.2-2.4 4.4-2.4 3.7 0 5.6 3.9 4 7.2C19.5 16.4 12 21 12 21z"/></svg>`).join('');
   $('sHint').textContent=S.h;$('sCats').textContent=`${cats.length}/${N}`;
@@ -128,7 +129,7 @@ function render(){const N=S.N,cats=catsOn();
 }
 function snap(){S.undo.push(S.mark.slice());if(S.undo.length>300)S.undo.shift()}
 function tryCat(i){const N=S.N,r=Math.floor(i/N),c=i%N;
-  if(S.sol[r]===c){snap();S.mark[i]=2;render();save();check();return}
+  if(S.sol[r]===c){snap();S.mark[i]=2;justPlaced=i;render();save();check();return}
   // mauvaise case : un cœur en moins, la case est barrée
   S.m++;snap();S.mark[i]=1;try{navigator.vibrate?.(120)}catch(e){}
   render();const el=$('board').querySelector(`[data-i="${i}"]`);if(el){el.classList.add('bad');}
@@ -169,7 +170,7 @@ $('tHint').onclick=()=>{if(S.done)return;const N=S.N;const rows=[...Array(N).key
   // indice : la case forcée la plus « évidente » d'abord (zone avec le moins de place)
   const cats=catsOn();const free=i=>S.mark[i]!==1&&!cats.some(c=>touches(N,S.reg,c,i));
   rows.sort((a,b)=>{const ka=S.reg[a*N+S.sol[a]],kb=S.reg[b*N+S.sol[b]];const ca=S.reg.filter((k,i)=>k===ka&&free(i)).length,cb=S.reg.filter((k,i)=>k===kb&&free(i)).length;return ca-cb});
-  const i=rows[0]*N+S.sol[rows[0]];snap();S.mark[i]=2;S.h++;S.hinted.push(i);render();save();check()};
+  const i=rows[0]*N+S.sol[rows[0]];snap();S.mark[i]=2;justPlaced=i;S.h++;S.hinted.push(i);render();save();check()};
 $('tAssist').onclick=()=>{store.set('assist2',!store.get('assist2',false));render()};
 $('back').onclick=()=>{save();goHome()};
 

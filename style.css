@@ -117,4 +117,4 @@ button[disabled]{opacity:.45;cursor:default}
 .tools button[aria-pressed=true]{background:var(--acc);color:#fff}
 .pri{box-shadow:0 4px 0 rgba(170,80,20,.35)}
 .pri:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(170,80,20,.35)}
-@media(prefers-reduced-motion:no-preference){.q svg{animation:popcat .28s cubic-bezier(.3,1.6,.5,1)}@keyframes popcat{from{transform:scale(.3);opacity:0}}}
+@media(prefers-reduced-motion:no-preference){.q.newcat svg{animation:popcat .28s cubic-bezier(.3,1.6,.5,1)}@keyframes popcat{from{transform:scale(.3);opacity:0}}}
