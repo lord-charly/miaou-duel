@@ -137,20 +137,19 @@ function tryCat(i){const N=S.N,r=Math.floor(i/N),c=i%N;
   else toast(S.m===HEARTS-1?'Pas de chat ici… plus qu\'un cœur !':'Pas de chat ici : un cœur en moins.')}
 function check(){if(catsOn().length===S.N){S.done=true;save();clearInterval(tick);setTimeout(finish,350)}}
 
-// un toucher : vide ↔ ✕ (et un toucher sur un chat l'enlève) ; deux touchers rapides : chat
+// un toucher : vide ↔ ✕ ; deux touchers rapides : chat ; un chat posé est définitif (il est forcément juste)
 // glisser depuis une case vide pose des ✕ ; glisser depuis un ✕ les efface
 let drag=null,lastTap={i:-1,at:0,prev:0};
 const DOUBLE_MS=350;
 const cellAt=(x,y)=>{const el=document.elementFromPoint(x,y);const b=el&&el.closest&&el.closest('.q');return b&&$('board').contains(b)?+b.dataset.i:-1};
 $('board').addEventListener('pointerdown',e=>{if(!S||S.done)return;const i=cellAt(e.clientX,e.clientY);if(i<0||S.giv.includes(i))return;e.preventDefault();
+  if(S.mark[i]===2){drag=null;return}
   const now=Date.now();
   if(lastTap.i===i&&now-lastTap.at<DOUBLE_MS){ // double toucher : on annule le premier toucher et on tente un chat
-    S.mark[i]=lastTap.prev;S.undo.pop();lastTap={i:-1,at:0,prev:0};drag=null;
-    if(S.mark[i]===2)return render();tryCat(i);return}
+    S.mark[i]=lastTap.prev;S.undo.pop();lastTap={i:-1,at:0,prev:0};drag=null;tryCat(i);return}
   const v=S.mark[i];lastTap={i,at:now,prev:v};snap();
   if(v===0){S.mark[i]=1;drag={mode:'x',start:i,moved:false}}
-  else if(v===1){S.mark[i]=0;drag={mode:'clear',start:i,moved:false}}
-  else{S.mark[i]=0;drag=null}
+  else{S.mark[i]=0;drag={mode:'clear',start:i,moved:false}}
   render();save()});
 $('board').addEventListener('pointermove',e=>{if(!drag)return;const i=cellAt(e.clientX,e.clientY);if(i<0||S.giv.includes(i))return;
   if(i!==drag.start){drag.moved=true;lastTap={i:-1,at:0,prev:0}}
@@ -160,11 +159,12 @@ const endDrag=()=>{if(!drag)return;drag=null;save()};
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',()=>{drag=null});
 // clavier : Entrée = ✕, Espace = chat
 $('board').addEventListener('keydown',e=>{const b=e.target.closest('.q');if(!b||(e.key!=='Enter'&&e.key!==' '))return;e.preventDefault();const i=+b.dataset.i;if(S.giv.includes(i)||S.done)return;
-  const v=S.mark[i];if(e.key===' '&&v!==2)tryCat(i);else{snap();S.mark[i]=v===0?1:0;render();save()}
+  const v=S.mark[i];if(v===2)return;if(e.key===' ')tryCat(i);else{snap();S.mark[i]=v===0?1:0;render();save()}
   $('board').querySelector(`[data-i="${i}"]`)?.focus()});
 
-$('tUndo').onclick=()=>{if(S.done)return;const u=S.undo.pop();if(!u)return;S.mark=u;render();save()};
-$('tRestart').onclick=()=>{if(S.done)return;snap();S.mark=S.mark.map((v,i)=>S.giv.includes(i)||S.hinted.includes(i)?2:0);render();save()};
+// Annuler ne touche qu'aux croix : les chats posés restent
+$('tUndo').onclick=()=>{if(S.done)return;let u;while((u=S.undo.pop())){const m=u.map((v,i)=>S.mark[i]===2?2:v);if(m.some((v,i)=>v!==S.mark[i])){S.mark=m;render();save();return}}};
+$('tRestart').onclick=()=>{if(S.done||!S.mark.includes(1))return;snap();S.mark=S.mark.map(v=>v===2?2:0);render();save()};
 $('tHint').onclick=()=>{if(S.done)return;const N=S.N;const rows=[...Array(N).keys()].filter(r=>S.mark[r*N+S.sol[r]]!==2);if(!rows.length)return;
   // indice : la case forcée la plus « évidente » d'abord (zone avec le moins de place)
   const cats=catsOn();const free=i=>S.mark[i]!==1&&!cats.some(c=>touches(N,S.reg,c,i));
