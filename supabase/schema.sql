@@ -14,7 +14,7 @@ create table if not exists mdk_duels (
   id uuid primary key default gen_random_uuid(),
   room text not null,
   seed bigint not null,
-  d smallint not null check (d between 0 and 2),
+  d smallint not null check (d between 0 and 3),
   by uuid not null references mdk_players(id) on delete cascade,
   at timestamptz not null default now()
 );
@@ -134,3 +134,7 @@ grant execute on function mdk_room(text), mdk_join(text, text, uuid), mdk_state(
 grant usage on schema public to service_role;
 grant select on mdk_players, mdk_duels, mdk_results to service_role;
 grant select, delete on mdk_subs to service_role;
+
+-- Niveau « Super difficile » (d = 3) : à lancer une fois sur une base déjà créée.
+alter table mdk_duels drop constraint if exists mdk_duels_d_check;
+alter table mdk_duels add constraint mdk_duels_d_check check (d between 0 and 3);

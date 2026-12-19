@@ -1,14 +1,14 @@
 /* Miaou Duel */
 {
-const VERSION='25';
+const VERSION='26';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
 // un élément absent (page plus ancienne) ne doit jamais bloquer le jeu
 const $=id=>document.getElementById(id)||document.createElement('div');
-const NAMES_D=['Facile','Moyen','Difficile'];
-const SIZES=[6,8,9];
-const ZONES=['#ef9f3e','#c56aa8','#8fcb6b','#5a6c9e','#5cbfea','#45a99f','#e8716d','#efcd62','#8b68c0'];
+const NAMES_D=['Facile','Moyen','Difficile','Super difficile'];
+const SIZES=[6,8,9,10];
+const ZONES=['#ef9f3e','#c56aa8','#8fcb6b','#5a6c9e','#5cbfea','#45a99f','#e8716d','#efcd62','#8b68c0','#f29bbd'];
 const store={get(k,d){try{const v=localStorage.getItem('miaou.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('miaou.'+k,JSON.stringify(v))}catch(e){}}};
 
 // neuf chatons, un par couleur de zone (pelage choisi pour ressortir sur la case)
@@ -22,8 +22,9 @@ const KITTENS=[
   {fur:'#3b3236',ear:'#c98b9a',eyes:'big',iris:'#9be15d',dark:true},         // zone corail : noir aux yeux verts
   {fur:'#fbefdc',ear:'#7a5a4a',eyes:'big',iris:'#4a8ee0',patch:'siamese'},   // zone jaune : siamois
   {fur:'#f4f0f6',ear:'#ffb3c1',eyes:'wink',iris:'#3a2a20',bow:'#ff6f9a'},     // zone violette : blanc avec un nœud
+  {fur:'#8e9bb5',ear:'#ffc2cf',eyes:'big',iris:'#7ed957'},                    // zone rose : bleu russe aux yeux verts
 ];
-function kitten(k){const K=KITTENS[((k%9)+9)%9];const line='#3a2420',blush='#ff8fa8';
+function kitten(k){const K=KITTENS[((k%KITTENS.length)+KITTENS.length)%KITTENS.length];const line='#3a2420',blush='#ff8fa8';
   const P=[];
   // oreilles
   P.push(`<path d="M7.5 17 Q6 6 9.5 4.5 Q13 5 17 11 Z M32.5 17 Q34 6 30.5 4.5 Q27 5 23 11 Z" fill="${K.fur}" stroke="${line}" stroke-width="1.3" stroke-linejoin="round"/>`);
@@ -136,6 +137,8 @@ async function rpc(fn,args){
 
 /* ---------- game ---------- */
 function start(seed,d,duelId,daily){
+  // les grandes grilles prennent un peu de temps à fabriquer : on prévient d'abord
+  if(SIZES[d]>=10&&!start.ready){$('prep').hidden=false;setTimeout(()=>{start.ready=true;try{start(seed,d,duelId,daily)}finally{start.ready=false;$('prep').hidden=true}},50);return}
   const {N,sol,reg,giv}=make(seed,d);
   const mark=Array(N*N).fill(0);for(const i of giv)mark[i]=2;
   S={v:2,seed,d,duelId:duelId||null,daily:daily||null,N,sol,reg,giv,mark,m:0,h:0,t:0,undo:[],done:false,hinted:[]};
@@ -223,7 +226,7 @@ const roomPlayer=room=>rooms.find(r=>r.room===room)?.player;
 const nm=id=>isMe(id)?'Toi':(names[id]||'Ton adversaire');
 function per(){const p={};for(const [,r] of results){if(!r||typeof r.duel!=='string'||typeof r.u!=='string')continue;(p[r.duel]??={})[r.u]={t:num(r.t,86400),m:num(r.m,999),h:num(r.h,99),at:+r.at||0}}return p}
 function all(){const p=per();const out=[];
-  for(const [id,x] of duels){if(!x||!(x.d>=0&&x.d<=2)||typeof x.s!=='number')continue;
+  for(const [id,x] of duels){if(!x||!(x.d>=0&&x.d<NAMES_D.length)||typeof x.s!=='number')continue;
     const rs=p[id]||{};const meId=Object.keys(rs).find(isMe);
     const oid=Object.keys(rs).find(u=>!isMe(u))||(!isMe(x.by)&&typeof x.by==='string'?x.by:null)||opponentOf(x.room)?.id||null;
     out.push({id,room:x.room,s:x.s,d:x.d,by:x.by,at:+x.at||0,mine:meId?rs[meId]:null,opp:oid?rs[oid]||null:null,oid})}
@@ -254,13 +257,13 @@ function renderHome(){
     return `<button class="it" data-play="${esc(x.id)}"><span><b>${t}</b><small>${sub}</small></span><em>${cur?'Reprendre':'Jouer'}</em></button>`}).join('');
   $('wait').innerHTML=wait.map(x=>`<button class="it e" data-see="${esc(x.id)}"><span><b>${esc(nm(x.oid))} doit jouer</b><small>${NAMES_D[x.d]} · ton score ${fs(x.mine)} · ${when(x.at)}</small></span><em>Attente</em></button>`).join('')||'<p class="mute">Aucune partie en attente. Quand tu as joué un défi, il reste ici jusqu\'à ce que ton adversaire le joue.</p>';
   // meilleurs scores par niveau : toi et chacun de tes adversaires (sur vos duels)
-  const B=new Map([['me',{name:'Toi',b:[null,null,null],n:0}]]);
-  const add=(k,name,d,r)=>{if(!B.has(k))B.set(k,{name,b:[null,null,null],n:0});const e=B.get(k);e.n++;if(!e.b[d]||score(r)<score(e.b[d]))e.b[d]=r};
+  const B=new Map([['me',{name:'Toi',b:[null,null,null,null],n:0}]]);
+  const add=(k,name,d,r)=>{if(!B.has(k))B.set(k,{name,b:[null,null,null,null],n:0});const e=B.get(k);e.n++;if(!e.b[d]||score(r)<score(e.b[d]))e.b[d]=r};
   for(const x of L){if(x.mine)add('me','Toi',x.d,x.mine);if(x.opp&&x.oid)add(x.oid,nm(x.oid),x.d,x.opp)}
   const rowsB=[...B.values()].filter(e=>e.n);
   $('bestCard').hidden=!rowsB.length;
-  const top=[0,1,2].map(d=>Math.min(...rowsB.map(e=>e.b[d]?score(e.b[d]):Infinity)));
-  $('best').innerHTML=rowsB.sort((a,b)=>(b.name==='Toi')-(a.name==='Toi')||a.name.localeCompare(b.name)).map(e=>`<tr${e.name==='Toi'?' class="me"':''}><td>${esc(e.name)}</td>${[0,1,2].map(d=>`<td${e.b[d]&&score(e.b[d])===top[d]?' class="win"':''}>${e.b[d]?fs(e.b[d]):'—'}</td>`).join('')}</tr>`).join('');
+  const top=[0,1,2,3].map(d=>Math.min(...rowsB.map(e=>e.b[d]?score(e.b[d]):Infinity)));
+  $('best').innerHTML=rowsB.sort((a,b)=>(b.name==='Toi')-(a.name==='Toi')||a.name.localeCompare(b.name)).map(e=>`<tr${e.name==='Toi'?' class="me"':''}><td>${esc(e.name)}</td>${[0,1,2,3].map(d=>`<td${e.b[d]&&score(e.b[d])===top[d]?' class="win"':''}>${e.b[d]?fs(e.b[d]):'—'}</td>`).join('')}</tr>`).join('');
   $('doneCard').hidden=!done.length;
   $('done').innerHTML=done.slice(0,5).map(x=>{const v=verdict(x);const nw=seen['r:'+x.id]?'':'<span class="new">nouveau</span>';
     return `<button class="it ${v}" data-see="${esc(x.id)}"><span><b>${v==='w'?'Gagné':v==='l'?'Perdu':'Égalité'} contre ${esc(nm(x.oid))}${nw}</b><small>${NAMES_D[x.d]} · ${fs(x.mine)} contre ${fs(x.opp)}</small></span><em>${v==='w'?'V':v==='l'?'D':'N'}</em></button>`}).join('');

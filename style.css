@@ -30,7 +30,8 @@ label{font-weight:800;display:block;margin-bottom:6px}
 .hero{display:flex;align-items:center;gap:12px;margin:8px 0 4px}
 .hero svg{width:84px;height:84px;flex:none}
 .tag{color:var(--mute);font-weight:700;margin:0}
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg button{padding:8px 4px;line-height:1.15;font-size:15px}
 .seg button{border:2px solid var(--line);background:transparent}
 .seg button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
 /* game */
@@ -139,3 +140,9 @@ table.best td:first-child{border-radius:12px 0 0 12px;padding-left:12px;max-widt
 table.best td:last-child{border-radius:0 12px 12px 0}
 table.best td.win{background:var(--acc);color:#fff}
 table.best tr.me td:first-child{color:var(--acc)}
+
+#prep{position:fixed;inset:0;display:grid;place-items:center;background:rgba(248,241,234,.85);z-index:20}
+#prep[hidden]{display:none}
+#prep>div{display:grid;justify-items:center;gap:10px;font-size:18px}
+@media(prefers-reduced-motion:no-preference){#prep .heroCat svg{animation:bob 1s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-8px)}}}
+table.best td{padding:10px 4px;font-size:14px}

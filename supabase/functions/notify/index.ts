@@ -22,7 +22,7 @@ const json = (body: unknown, status = 200) =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROOM = /^[A-Z0-9-]{10,40}$/;
-const LEVELS = ["Facile", "Moyen", "Difficile"];
+const LEVELS = ["Facile", "Moyen", "Difficile", "Super difficile"];
 
 async function db(path: string, init: RequestInit = {}) {
   const r = await fetch(`${BASE}/rest/v1/${path}`, {

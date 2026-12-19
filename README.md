@@ -9,7 +9,7 @@ Puzzle de chats en duel à distance : on joue une grille, l'autre reçoit une no
 - Les chats ne se touchent jamais, même en diagonale.
 - Pas le droit à l'erreur : un chat mal placé fait recommencer la grille depuis le début (le chrono continue). Chaque grille a une seule solution, trouvable par logique.
 
-Grilles de 6×6 (Facile), 8×8 (Moyen) et 9×9 (Difficile), plus une grille du jour. Score = temps + 30 s par erreur + 60 s par indice.
+Grilles de 6×6 (Facile), 8×8 (Moyen), 9×9 (Difficile) et 10×10 (Super difficile). Score = temps + 30 s par erreur + 60 s par indice.
 
 - `index.html`, `style.css`, `app.js` : le jeu (s'installe sur l'écran d'accueil de l'iPhone).
 - `config.js` : les réglages publics du mode duel.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miaou Duel</title>
-<meta name="miaou-version" content="25">
+<meta name="miaou-version" content="26">
 <meta name="description" content="Puzzle de chats, en duel à distance avec une amie.">
 <meta name="theme-color" content="#f8f1ea">
 <meta name="color-scheme" content="light only">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
 <main>
@@ -65,6 +65,7 @@
       <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
       <button data-d="1" aria-pressed="true">Moyen<small>8×8</small></button>
       <button data-d="2" aria-pressed="false">Difficile<small>9×9</small></button>
+      <button data-d="3" aria-pressed="false">Super difficile<small>10×10</small></button>
     </div>
     <div class="row" style="margin-top:12px"><button class="ghost" id="jSolo">Partie solo</button></div>
   </div>
@@ -90,6 +91,7 @@
       <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
       <button data-d="1" aria-pressed="true">Moyen<small>8×8</small></button>
       <button data-d="2" aria-pressed="false">Difficile<small>9×9</small></button>
+      <button data-d="3" aria-pressed="false">Super difficile<small>10×10</small></button>
     </div>
     <div class="list" id="opps"></div>
   </div>
@@ -100,7 +102,7 @@
   <div class="card" id="bestCard" hidden>
     <h2>Meilleurs scores</h2>
     <p class="mute small">Le plus petit score de chacun par niveau, sur vos duels. Le meilleur de chaque niveau est en couleur.</p>
-    <table class="best"><thead><tr><th>Joueur</th><th>Facile</th><th>Moyen</th><th>Difficile</th></tr></thead><tbody id="best"></tbody></table>
+    <table class="best"><thead><tr><th>Joueur</th><th>Facile</th><th>Moyen</th><th>Difficile</th><th>Super</th></tr></thead><tbody id="best"></tbody></table>
   </div>
   <div class="card" id="doneCard" hidden>
     <h2>Derniers duels</h2>
@@ -113,6 +115,7 @@
       <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
       <button data-d="1" aria-pressed="true">Moyen<small>8×8</small></button>
       <button data-d="2" aria-pressed="false">Difficile<small>9×9</small></button>
+      <button data-d="3" aria-pressed="false">Super difficile<small>10×10</small></button>
     </div>
     <div class="row" style="margin-top:12px"><button class="pri" id="newSolo">Lancer la partie</button></div>
   </div>
@@ -195,7 +198,8 @@
 </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=25"></script>
-<script src="app.js?v=25"></script>
+<div id="prep" hidden><div><span class="heroCat"></span><b>Préparation de la grille…</b></div></div>
+<script src="config.js?v=26"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>
