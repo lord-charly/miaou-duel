@@ -3,12 +3,12 @@
 const $=id=>document.getElementById(id);
 const NAMES_D=['Facile','Moyen','Difficile'];
 const SIZES=[6,8,9];
-const ZONES=['#ffb3ba','#ffd6a5','#fdf0a0','#c5ecbe','#b5dcff','#d4c4ff','#ffc4e4','#bdeee4','#e8d5c4'];
+const ZONES=['#ef9f3e','#c56aa8','#8fcb6b','#5a6c9e','#5cbfea','#45a99f','#e8716d','#efcd62','#8b68c0'];
 const store={get(k,d){try{const v=localStorage.getItem('miaou.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('miaou.'+k,JSON.stringify(v))}catch(e){}}};
 
 function cat(c){c=c||'#ff8a3d';const eye='#2b1a12';
 return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 16 L8 3 L17 10 Z M34 16 L32 3 L23 10 Z" fill="${c}" stroke="${eye}" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 13 L9.5 7 L14 10.5 Z M31 13 L30.5 7 L26 10.5Z" fill="#fff" opacity=".45"/><ellipse cx="20" cy="22" rx="15" ry="13" fill="${c}" stroke="${eye}" stroke-width="1.2"/><ellipse cx="14" cy="21" rx="2.6" ry="3.2" fill="#fff"/><ellipse cx="26" cy="21" rx="2.6" ry="3.2" fill="#fff"/><circle cx="14.4" cy="21.6" r="1.6" fill="${eye}"/><circle cx="26.4" cy="21.6" r="1.6" fill="${eye}"/><path d="M18.5 26 h3 l-1.5 1.8z" fill="#ff8fa3"/><path d="M20 27.8 q-2 2.4 -4 .8 M20 27.8 q2 2.4 4 .8" stroke="${eye}" stroke-width=".9" fill="none" stroke-linecap="round"/><path d="M4 24 h7 M4 27 l7 -1 M36 24 h-7 M36 27 l-7 -1" stroke="#fff" stroke-width=".7" opacity=".8"/></svg>`}
-for(const el of document.querySelectorAll('.heroCat'))el.innerHTML=cat('#ffa53d').replace('<svg','<svg width="84" height="84"');
+for(const el of document.querySelectorAll('.heroCat'))el.innerHTML=cat('#ef9f3e').replace('<svg','<svg width="84" height="84"');
 
 /* ---------- générateur de grilles (déterministe : même graine = même grille sur les deux téléphones) ---------- */
 function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
@@ -117,10 +117,8 @@ function render(){const N=S.N,cats=catsOn();
   let h='';
   for(let i=0;i<N*N;i++){const r=Math.floor(i/N),c=i%N,k=S.reg[i];
     const st=[`background:${ZONES[k]}`];
-    const bt=r===0||S.reg[i-N]!==k,bl=c===0||S.reg[i-1]!==k,bb=r===N-1||S.reg[i+N]!==k,br=c===N-1||S.reg[i+1]!==k;
-    const sh=[];if(bt&&r)sh.push('inset 0 2px 0 var(--box)');if(bb&&r<N-1)sh.push('inset 0 -2px 0 var(--box)');if(bl&&c)sh.push('inset 2px 0 0 var(--box)');if(br&&c<N-1)sh.push('inset -2px 0 0 var(--box)');if(sh.length)st.push('box-shadow:'+sh.join(','));
-    const v=S.mark[i],cls=['q'];if(S.giv.includes(i))cls.push('lock');if(S.hinted.includes(i))cls.push('hint');
-    const inner=v===2?cat():v===1?'<span class="xm">✕</span>':(blocked(i)&&store.get('assist',true)?'<span class="dot"></span>':'');
+        const v=S.mark[i],cls=['q'];if(S.giv.includes(i))cls.push('lock');if(S.hinted.includes(i))cls.push('hint');
+    const inner=v===2?cat('#fff4e6'):v===1?'<span class="xm">✕</span>':(blocked(i)&&store.get('assist',true)?'<span class="dot"></span>':'');
     h+=`<button class="${cls.join(' ')}" data-i="${i}" style="${st.join(';')}" aria-label="Ligne ${r+1} colonne ${c+1}${v===2?' : chat':v===1?' : barrée':''}">${inner}</button>`}
   const b=$('board');b.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;b.innerHTML=h;
   $('sTime').textContent=fmt(S.t);
@@ -185,7 +183,7 @@ function renderHome(){
   $('newDuel').hidden=!me;$('duelHelp').textContent=me?'Tu joues une grille, ton amie reçoit une notification et joue exactement la même.':'Rejoins un salon pour jouer en duel.';
   $('roomCard').hidden=!me;
   if(!me)return;
-  $('hello').textContent=names[uid]?`Coucou ${names[uid]} !`:'Sudoku des chats, en duel à distance';
+  $('hello').textContent=names[uid]?`Coucou ${names[uid]} !`:'Puzzle de chats, en duel à distance';
   $('roomCode').textContent=me.room;renderPush();
   const L=all(),seen=store.get('seen',{}),g=games();
   const todo=L.filter(x=>!x.mine&&(x.opp||x.by===uid)),wait=L.filter(x=>x.mine&&!x.opp),done=L.filter(x=>x.mine&&x.opp);
