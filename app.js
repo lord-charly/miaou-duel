@@ -194,6 +194,7 @@ function renderHome(){
   if(!me)return;
   $('hello').textContent=names[uid]?`Coucou ${names[uid]} !`:'Puzzle de chats, en duel à distance';
   $('roomCode').textContent=me.room;renderPush();
+  $('inviteHome').hidden=!(loaded&&Object.keys(names).length<2);
   const L=all(),seen=store.get('seen',{}),g=games();
   const todo=L.filter(x=>!x.mine&&(x.opp||x.by===uid)),wait=L.filter(x=>x.mine&&!x.opp),done=L.filter(x=>x.mine&&x.opp);
   $('todoCard').hidden=!todo.length;
@@ -293,32 +294,48 @@ addEventListener('online',flush);
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function roomCode(){const a=crypto.getRandomValues(new Uint8Array(12));let s='CHAT';for(let i=0;i<12;i++){if(i%4===0)s+='-';s+=ALPH[a[i]%ALPH.length]}return s}
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,40);
+const normName=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const netErr=e=>e&&e.status?e.message:"Pas de connexion. Réessaie quand tu as du réseau.";
+let invite=null; // {room, players:[{id,name}]}
 function jErr(t){const e=$('jErr');e.textContent=t||'';e.classList.toggle('hidden',!t)}
-function renderJoin(){$('installCard').hidden=!(isIOS&&!standalone);
-  const q=new URLSearchParams(location.search).get('salon');if(q&&!$('jRoom').value)$('jRoom').value=normRoom(q);
-  $('jName').value=$('jName').value||store.get('name','');
-  for(const b of['jCreate','jJoin'])$(b).disabled=!ONLINE;
+function renderJoin(){
+  $('installCard').hidden=!(isIOS&&!standalone);
+  $('installNote').textContent=invite?"Le lien de ton amie est gardé : dans le jeu installé, tu n'auras qu'à écrire ton prénom.":"C'est dans le jeu installé que les notifications marchent.";
+  if(!$('jName').value)$('jName').value=store.get('name','');
+  const hosts=invite?invite.players.map(p=>p.name).filter(Boolean):[];
+  $('jTitle').textContent=invite?(hosts.length?`${hosts.join(' et ')} ${hosts.length>1?"t'invitent":"t'invite"} à jouer !`:'Rejoins le salon'):'Joue avec ton amie';
+  $('jText').textContent=invite?"Écris ton prénom et c'est parti. Si tu as déjà joué sur un autre téléphone, écris le même prénom pour retrouver tes duels.":"Crée votre salon, puis envoie le lien d'invitation à ton amie.";
+  $('jGo').textContent=invite?"C'est parti !":'Créer notre salon';
+  $('jOther').hidden=!invite;$('jCodeBox').hidden=!!invite;
+  $('jGo').disabled=!ONLINE;
   if(!ONLINE)jErr("Le mode duel n'est pas encore configuré sur ce site. La partie solo marche déjà.")}
-function enter(room,player){me={room,player};uid=player;store.set('me',me);history.replaceState(null,'',location.pathname);show('home');refresh();flush()}
-async function joinAs(room,name,player){jErr('');
-  try{const id=await rpc('mdk_join',{p_room:room,p_name:name,p_player:player||null});enter(room,id)}
-  catch(e){jErr(e.status?e.message:"Pas de connexion. Réessaie quand tu as du réseau.")}}
-$('jCreate').onclick=()=>{const n=$('jName').value.trim();if(!n)return jErr("Écris d'abord ton prénom.");store.set('name',n);joinAs(roomCode(),n)};
-$('jJoin').onclick=async()=>{const room=normRoom($('jRoom').value);if(room.length<10)return jErr('Ce code de salon est trop court. Colle le code reçu en entier.');
-  jErr('');let list;
-  try{list=await rpc('mdk_room',{p_room:room})}catch(e){return jErr(e.status?e.message:"Pas de connexion. Réessaie quand tu as du réseau.")}
-  if(!list||!list.length)return jErr("Aucun salon avec ce code. Vérifie-le avec ton amie.");
-  $('jWho').classList.remove('hidden');
-  $('jWhoList').innerHTML=list.map(p=>`<button class="it" data-p="${esc(p.id)}"><span><b>${esc(p.name)}</b><small>C'est moi, je reviens</small></span><em>Moi</em></button>`).join('')+
-    `<button class="it" data-new="1"><span><b>Je suis nouvelle</b><small>avec le prénom écrit plus haut</small></span><em>Entrer</em></button>`;
-  $('jWhoList').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.p)return enter(room,b.dataset.p);
-    const n=$('jName').value.trim();if(!n)return jErr("Écris d'abord ton prénom.");store.set('name',n);joinAs(room,n)}};
+function enter(room,player){me={room,player};uid=player;invite=null;store.set('me',me);history.replaceState(null,'',location.pathname);show('home');refresh();flush()}
+async function loadInvite(room){room=normRoom(room);if(room.length<10){jErr('Ce code de salon est trop court. Colle le code reçu en entier.');return}
+  jErr('');try{const list=await rpc('mdk_room',{p_room:room});
+    if(!list||!list.length){invite=null;jErr("Ce lien d'invitation ne correspond à aucun salon. Demande un nouveau lien à ton amie.")}
+    else invite={room,players:list.filter(p=>p&&typeof p.id==='string').map(p=>({id:p.id,name:String(p.name||'').slice(0,16)}))}}
+  catch(e){jErr(netErr(e))}
+  renderJoin()}
+$('jGo').onclick=async()=>{const n=$('jName').value.trim();if(!n){jErr("Écris d'abord ton prénom.");$('jName').focus();return}
+  store.set('name',n);jErr('');$('jGo').disabled=true;
+  try{let room,id;
+    if(invite){room=invite.room;const same=invite.players.find(p=>normName(p.name)===normName(n));
+      id=same?same.id:await rpc('mdk_join',{p_room:room,p_name:n,p_player:null})}
+    else{room=roomCode();id=await rpc('mdk_join',{p_room:room,p_name:n,p_player:null})}
+    enter(room,id)}
+  catch(e){jErr(netErr(e))}
+  finally{$('jGo').disabled=!ONLINE}};
+$('jName').addEventListener('keydown',e=>{if(e.key==='Enter')$('jGo').click()});
+$('jJoin').onclick=()=>loadInvite($('jRoom').value);
+$('jOwn').onclick=e=>{e.preventDefault();invite=null;jErr('');history.replaceState(null,'',location.pathname);renderJoin()};
 
-$('invite').onclick=async()=>{const url=location.origin+location.pathname+'?salon='+encodeURIComponent(me.room);
-  const txt=`Viens jouer à Miaou Duel avec moi !\n1. Ouvre ${url} dans Safari\n2. Partager → Sur l'écran d'accueil\n3. Ouvre le jeu depuis l'icône, puis « Rejoindre » avec le code : ${me.room}`;
-  try{if(navigator.share){await navigator.share({text:txt});return}await navigator.clipboard.writeText(txt);$('inviteOk').textContent='Copié ! Colle-le dans Messages.'}
-  catch(e){if(e&&e.name==='AbortError')return;$('inviteOk').textContent='Code : '+me.room}};
+const inviteUrl=()=>location.origin+location.pathname+'?salon='+encodeURIComponent(me.room);
+async function sendInvite(okEl){const url=inviteUrl();
+  const txt=`Viens jouer à Miaou Duel avec moi ! Ouvre ce lien dans Safari, ajoute le jeu à ton écran d'accueil (Partager → Sur l'écran d'accueil), puis écris ton prénom :`;
+  try{if(navigator.share){await navigator.share({text:txt,url});return}await navigator.clipboard.writeText(txt+'\n'+url);$(okEl).textContent='Lien copié ! Colle-le dans Messages.'}
+  catch(e){if(e&&e.name==='AbortError')return;$(okEl).textContent='Lien : '+url}}
+$('invite').onclick=()=>sendInvite('inviteOk');
+$('invite2').onclick=()=>sendInvite('invite2Ok');
 $('leave').onclick=()=>show('confirm');
 $('cNo').onclick=()=>show('home');
 $('cYes').onclick=()=>{store.set('me',null);me=null;uid=null;duels=new Map();results=new Map();names={};show('join')};
@@ -326,14 +343,14 @@ $('cYes').onclick=()=>{store.set('me',null);me=null;uid=null;duels=new Map();res
 /* ---------- push notifications ---------- */
 const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 function b64u(s){const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
-function renderPush(){const t=$('pushTxt'),b=$('pushBtn');
-  if(!CFG.vapidPublicKey){$('pushBox').hidden=true;return}
-  $('pushBox').hidden=false;b.hidden=true;
-  if(isIOS&&!standalone){t.textContent="Pour recevoir les notifications sur iPhone, installe d'abord le jeu : Partager → Sur l'écran d'accueil, puis ouvre-le depuis l'icône.";return}
-  if(!canPush){t.textContent="Ce navigateur ne sait pas recevoir de notifications. Le jeu te préviendra à l'ouverture.";return}
-  if(Notification.permission==='denied'){t.textContent="Les notifications sont bloquées. Réactive-les dans Réglages → Notifications → Miaou Duel.";return}
-  if(Notification.permission==='granted'&&store.get('pushOk',false)){t.textContent='Notifications activées : tu es prévenue quand ton amie joue.';return}
-  t.textContent="Sois prévenue même quand le jeu est fermé.";b.hidden=false}
+function renderPush(){const box=$('pushBox'),t=$('pushTxt'),b=$('pushBtn'),st=$('pushState');let msg='',show=false,btn=false;
+  if(!CFG.vapidPublicKey){msg='';}
+  else if(isIOS&&!standalone){msg="Pour être prévenue quand ton amie joue, installe le jeu : Partager → Sur l'écran d'accueil, puis ouvre-le depuis l'icône.";show=true}
+  else if(!canPush)msg="Ce navigateur ne sait pas recevoir de notifications. Le jeu te préviendra à l'ouverture.";
+  else if(Notification.permission==='denied'){msg="Les notifications sont bloquées. Réactive-les dans Réglages → Notifications → Miaou Duel.";show=true}
+  else if(Notification.permission==='granted'&&store.get('pushOk',false))msg='Notifications activées : tu es prévenue quand ton amie joue.';
+  else{msg="Sois prévenue dès que ton amie joue, même quand le jeu est fermé.";show=true;btn=true}
+  box.hidden=!show;t.textContent=msg;b.hidden=!btn;st.textContent=msg}
 $('pushBtn').onclick=async()=>{try{
   const perm=await Notification.requestPermission();if(perm!=='granted'){renderPush();return}
   const reg=await navigator.serviceWorker.ready;
@@ -350,5 +367,6 @@ navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data==='refresh')
 {const q=new URLSearchParams(location.search);const d=q.get('duel');
  const g=games();
  goHome();
+ const sal=q.get('salon');if(!me&&sal&&ONLINE){$('jRoom').value=normRoom(sal);loadInvite(sal)}
  if(me){refresh().then(()=>{if(d&&info(d))play(d)});flush()}}
 }

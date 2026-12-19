@@ -48,12 +48,12 @@ Dans le dépôt GitHub : **Settings** → **Pages** → Source **Deploy from a b
 
 ## 5. Jouer
 
-1. Ouvre l'adresse du site dans **Safari** sur l'iPhone, touche **Partager** → **Sur l'écran d'accueil**.
-2. Ouvre Miaou Duel **depuis l'icône**, écris ton prénom et touche **Créer un salon**.
-3. Dans **Réglages**, touche **Activer les notifications**, puis **Copier l'invitation** et envoie-la à ton amie.
-4. Ton amie fait pareil : Safari → écran d'accueil → ouvre l'icône → colle le code → **Rejoindre** → **Activer les notifications**.
+1. Ouvre l'adresse du site dans **Safari** sur l'iPhone, touche **Partager** → **Sur l'écran d'accueil**, puis ouvre le jeu depuis l'icône.
+2. Écris ton prénom, touche **Créer notre salon**, puis **Envoyer l'invitation** à ton amie.
+3. Ton amie ouvre le lien dans Safari, ajoute le jeu à son écran d'accueil, l'ouvre depuis l'icône et écrit son prénom.
+4. Chacune touche **Activer les notifications**.
 
-Si vous changez de téléphone, rejoignez le salon avec le même code et touchez votre prénom dans « Qui es-tu ? » : tout l'historique revient.
+Sur un nouveau téléphone, rouvre le lien d'invitation et écris le même prénom : tout l'historique revient.
 
 ## Bon à savoir
 
