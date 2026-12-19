@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miaou Duel</title>
-<meta name="miaou-version" content="20">
+<meta name="miaou-version" content="21">
 <meta name="description" content="Puzzle de chats, en duel à distance avec une amie.">
 <meta name="theme-color" content="#f8f1ea">
 <meta name="color-scheme" content="light only">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <main>
@@ -60,8 +60,13 @@
   </div>
   <div class="card">
     <h2>Juste jouer</h2>
-    <p class="mute">La partie solo marche sans prénom, même hors ligne.</p>
-    <div class="row"><button class="ghost" id="jSolo">Partie solo</button></div>
+    <p class="mute">La partie solo marche sans prénom, même hors ligne. Choisis ton niveau :</p>
+    <div class="seg soloSeg">
+      <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
+      <button data-d="1" aria-pressed="true">Moyen<small>8×8</small></button>
+      <button data-d="2" aria-pressed="false">Difficile<small>9×9</small></button>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="ghost" id="jSolo">Partie solo</button></div>
   </div>
 </section>
 
@@ -96,8 +101,17 @@
   </div>
   <div class="card">
     <h2>Jouer seul·e</h2>
-    <p class="mute" id="dailyTxt">Une grille Moyenne différente chaque jour.</p>
-    <div class="row"><button class="ghost" id="daily">Grille du jour</button><button class="ghost" id="newSolo">Partie solo</button></div>
+    <h3 class="rh">Grille du jour</h3>
+    <p class="mute" id="dailyTxt">Une nouvelle grille chaque jour, la même pour tout le monde.</p>
+    <div class="row"><button class="ghost" id="daily">Jouer la grille du jour</button></div>
+    <h3 class="rh">Partie solo</h3>
+    <p class="mute">Choisis ton niveau :</p>
+    <div class="seg soloSeg">
+      <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
+      <button data-d="1" aria-pressed="true">Moyen<small>8×8</small></button>
+      <button data-d="2" aria-pressed="false">Difficile<small>9×9</small></button>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="pri" id="newSolo">Lancer la partie</button></div>
   </div>
   <div class="card" id="resumeCard" hidden>
     <h2>Partie solo en cours</h2>
@@ -180,7 +194,7 @@
 </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="config.js?v=21"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
