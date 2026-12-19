@@ -60,7 +60,7 @@ language sql security definer set search_path = public stable as $$
   from mdk_players where room = p_room and char_length(p_room) >= 10;
 $$;
 
--- Entrer dans un salon (le crée s'il n'existe pas).
+-- Entrer dans un salon (le crée s'il n'existe pas). Un salon est limité à deux joueuses.
 create or replace function mdk_join(p_room text, p_name text, p_player uuid default null) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare v uuid; n int;
@@ -72,7 +72,7 @@ begin
   end if;
   if char_length(trim(coalesce(p_name, ''))) = 0 then raise exception 'prénom manquant'; end if;
   select count(*) into n from mdk_players where room = p_room;
-  if n >= 6 then raise exception 'ce salon est complet'; end if;
+  if n >= 2 then raise exception 'ce salon est complet : il est réservé à vous deux'; end if;
   insert into mdk_players(room, name) values (p_room, left(trim(p_name), 16)) returning id into v;
   return v;
 end $$;
