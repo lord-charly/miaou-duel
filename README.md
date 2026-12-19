@@ -49,8 +49,8 @@ Dans le dépôt GitHub : **Settings** → **Pages** → Source **Deploy from a b
 ## 5. Jouer
 
 1. Ouvre l'adresse du site dans **Safari** sur l'iPhone, touche **Partager** → **Sur l'écran d'accueil**, puis ouvre le jeu depuis l'icône.
-2. Écris ton prénom, puis, dans **Inviter quelqu'un**, écris le prénom de la personne et envoie-lui le lien.
-3. En ouvrant le lien, elle arrive directement dans un duel avec toi (et peut à son tour inviter qui elle veut).
+2. Écris ton prénom, puis touche **Inviter quelqu'un** et envoie le lien à qui tu veux.
+3. À la première ouverture du lien, la personne écrit son prénom et arrive directement dans un duel avec toi (et peut à son tour inviter qui elle veut).
 4. Chacun touche **Activer les notifications**.
 
 Chaque invitation crée un duel privé réservé à deux personnes : un lien déjà utilisé ne laisse entrer personne d'autre. Sur un nouveau téléphone, rouvre le lien d'invitation et écris le même prénom pour retrouver le duel.

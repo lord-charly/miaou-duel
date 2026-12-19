@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='18';
+const VERSION='19';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -245,7 +245,7 @@ function renderHome(){
     return{r,o,w:D.filter(x=>verdict(x)==='w').length,l:D.filter(x=>verdict(x)==='l').length,last:Math.max(r.at||0,...L.filter(x=>x.room===r.room).map(x=>x.at))}}).sort((a,b)=>(!!b.o-!!a.o)||b.last-a.last);
   $('opps').innerHTML=opps.length?opps.map(({r,o,w,l})=>o
     ?`<div class="it opp"><span><b>${esc(o.name||'Ton adversaire')}</b><small>Toi ${w} – ${l} ${esc(o.name||'')}</small></span><button class="pri sm" data-duel="${esc(r.room)}">Défier</button></div>`
-    :`<div class="it opp e"><span><b>${esc(r.invited||'Ton invitation')}</b><small>n'a pas encore ouvert ton lien</small></span><span class="row nowrap"><button class="ghost sm" data-resend="${esc(r.room)}">Renvoyer</button><button class="ghost sm" data-cancel="${esc(r.room)}" aria-label="Annuler l'invitation">✕</button></span></div>`).join('')
+    :`<div class="it opp e"><span><b>${esc(r.invited||'Invitation envoyée')}</b><small>${r.invited?"n'a pas encore ouvert ton lien":"personne ne l'a encore ouverte"}</small></span><span class="row nowrap"><button class="ghost sm" data-resend="${esc(r.room)}">Renvoyer</button><button class="ghost sm" data-cancel="${esc(r.room)}" aria-label="Annuler l'invitation">✕</button></span></div>`).join('')
     :'<p class="mute">Invite quelqu\'un ci-dessous pour commencer ton premier duel.</p>';
   const todo=L.filter(x=>!x.mine&&(x.opp||isMe(x.by))),wait=L.filter(x=>x.mine&&!x.opp),done=L.filter(x=>x.mine&&x.opp);
   $('todoCard').hidden=!todo.length;
@@ -397,16 +397,15 @@ $('jName').addEventListener('keydown',e=>{if(e.key==='Enter')$('jGo').click()});
 
 const inviteUrl=(room,friend)=>location.origin+location.pathname+'?salon='+encodeURIComponent(room)+(friend?'&ami='+encodeURIComponent(friend.slice(0,16)):'');
 async function share(room,friend,okEl){const url=inviteUrl(room,friend);
-  const txt=`${friend?friend+', viens':'Viens'} jouer à Miaou Duel avec moi ! Touche le lien, tu arrives direct dans notre duel :`;
+  const txt=`${friend?friend+', viens':'Viens'} jouer à Miaou Duel avec moi ! Touche le lien, écris ton prénom et tu arrives direct dans notre duel :`;
   try{if(navigator.share){await navigator.share({text:txt,url});return}await navigator.clipboard.writeText(txt+'\n'+url);toast('Lien copié ! Colle-le dans Messages.')}
   catch(e){if(e&&e.name==='AbortError')return;if(okEl)$(okEl).textContent='Lien : '+url}}
-$('invite2').onclick=async()=>{if(!profile||!ONLINE)return;const f=$('friendName').value.trim();const b=$('invite2');b.disabled=true;$('invite2Ok').textContent='';
+$('invite2').onclick=async()=>{if(!profile||!ONLINE)return;const b=$('invite2');b.disabled=true;$('invite2Ok').textContent='';
   try{const room=roomCode();const id=await rpc('mdk_join',{p_room:room,p_name:profile.name||'Moi',p_player:null});
-    rooms.push({room,player:id,invited:f,at:Date.now()});saveRooms();subscribeRoom(room);$('friendName').value='';renderHome();
-    await share(room,f,'invite2Ok');refresh()}
+    rooms.push({room,player:id,at:Date.now()});saveRooms();subscribeRoom(room);renderHome();
+    await share(room,'','invite2Ok');refresh()}
   catch(e){$('invite2Ok').textContent=netErr(e)}
   finally{b.disabled=false}};
-$('friendName').addEventListener('keydown',e=>{if(e.key==='Enter')$('invite2').click()});
 $('leave').onclick=()=>show('confirm');
 $('cNo').onclick=()=>show('home');
 $('cYes').onclick=()=>{store.set('profile',null);store.set('rooms',[]);store.set('me',null);profile=null;rooms=[];duels=new Map();results=new Map();names={};roomPlayers=new Map();show('join')};
