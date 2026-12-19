@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='23';
+const VERSION='24';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -235,7 +235,6 @@ const opponentOf=room=>(roomPlayers.get(room)||[]).find(p=>!isMe(p.id));
 
 function renderHome(){
   const sg=games().solo;$('resumeCard').hidden=!sg;if(sg)$('resumeTxt').textContent=`${NAMES_D[sg.d]} · ${fmt(sg.t)} · ${sg.m} erreur${sg.m>1?'s':''}`;
-  const db_=store.get('dailyBest',{})[today()];const dl=dailyLevel(today());$('dailyTxt').textContent=db_?`Réussie aujourd'hui en ${fs(db_)}. Une nouvelle grille arrive demain.`:`Aujourd'hui : niveau ${NAMES_D[dl]} (${SIZES[dl]}×${SIZES[dl]}). Une nouvelle grille chaque jour, la même pour tout le monde.`;
   $('hello').textContent=profile?.name?`Coucou ${profile.name} !`:'Puzzle de chats, en duel à distance';
   $('meName').textContent=profile?.name||'';
   renderPush();
@@ -325,9 +324,6 @@ for(const seg of document.querySelectorAll('.soloSeg'))seg.addEventListener('cli
 $('newSolo').onclick=$('jSolo').onclick=()=>start(newSeed(),soloDiff,null);
 $('resume').onclick=()=>{const g=games().solo;if(g){S=g;openGame()}};
 function today(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
-// niveau de la grille du jour : tiré au hasard d'après la date, identique pour tout le monde
-function dailyLevel(t){return Math.floor(rng(t*101+7)()*3)}
-$('daily').onclick=()=>{const t=today();const g=games().daily;if(g&&g.daily===t){S=g;openGame()}else start(t*7+13,dailyLevel(t),null,t)};
 
 /* ---------- in-app alerts ---------- */
 function markSeen(k){const s=store.get('seen',{});if(!s[k]){s[k]=Date.now();store.set('seen',s)}}

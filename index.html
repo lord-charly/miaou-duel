@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miaou Duel</title>
-<meta name="miaou-version" content="23">
+<meta name="miaou-version" content="24">
 <meta name="description" content="Puzzle de chats, en duel à distance avec une amie.">
 <meta name="theme-color" content="#f8f1ea">
 <meta name="color-scheme" content="light only">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <main>
@@ -93,18 +93,21 @@
     </div>
     <div class="list" id="opps"></div>
   </div>
-  <div class="card" id="inviteHome">
-    <h2>Inviter quelqu'un</h2>
-    <p class="mute">Envoie un lien à qui tu veux. Le message explique comment installer le jeu sur l'iPhone ; à la première ouverture, la personne écrit son prénom et arrive directement dans un duel avec toi.</p>
-    <div class="row" style="margin-top:12px"><button class="pri" id="invite2">Inviter quelqu'un</button></div>
-    <p class="mute small" id="invite2Ok"></p>
+  <div class="card" id="waitCard" hidden>
+    <h2>En attente</h2>
+    <div class="list" id="wait"></div>
+  </div>
+  <div class="card" id="bestCard" hidden>
+    <h2>Meilleurs scores</h2>
+    <p class="mute small">Le plus petit score de chacun par niveau, sur vos duels. Le meilleur de chaque niveau est en couleur.</p>
+    <table class="best"><thead><tr><th>Joueur</th><th>Facile</th><th>Moyen</th><th>Difficile</th></tr></thead><tbody id="best"></tbody></table>
+  </div>
+  <div class="card" id="doneCard" hidden>
+    <h2>Derniers duels</h2>
+    <div class="list" id="done"></div>
   </div>
   <div class="card">
     <h2>Jouer seul·e</h2>
-    <h3 class="rh">Grille du jour</h3>
-    <p class="mute" id="dailyTxt">Une nouvelle grille chaque jour, la même pour tout le monde.</p>
-    <div class="row"><button class="ghost" id="daily">Jouer la grille du jour</button></div>
-    <h3 class="rh">Partie solo</h3>
     <p class="mute">Choisis ton niveau :</p>
     <div class="seg soloSeg">
       <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
@@ -118,18 +121,11 @@
     <p class="mute" id="resumeTxt"></p>
     <div class="row"><button class="pri" id="resume">Reprendre</button></div>
   </div>
-  <div class="card" id="waitCard" hidden>
-    <h2>En attente</h2>
-    <div class="list" id="wait"></div>
-  </div>
-  <div class="card" id="bestCard" hidden>
-    <h2>Meilleurs scores</h2>
-    <p class="mute small">Le plus petit score de chacun par niveau, sur vos duels. Le meilleur de chaque niveau est en couleur.</p>
-    <table class="best"><thead><tr><th>Joueur</th><th>Facile</th><th>Moyen</th><th>Difficile</th></tr></thead><tbody id="best"></tbody></table>
-  </div>
-  <div class="card" id="doneCard" hidden>
-    <h2>Derniers duels</h2>
-    <div class="list" id="done"></div>
+  <div class="card" id="inviteHome">
+    <h2>Inviter quelqu'un</h2>
+    <p class="mute">Envoie un lien à qui tu veux. Le message explique comment installer le jeu sur l'iPhone ; à la première ouverture, la personne écrit son prénom et arrive directement dans un duel avec toi.</p>
+    <div class="row" style="margin-top:12px"><button class="pri" id="invite2">Inviter quelqu'un</button></div>
+    <p class="mute small" id="invite2Ok"></p>
   </div>
   <div class="card">
     <h2>Règles</h2>
@@ -199,7 +195,7 @@
 </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=23"></script>
-<script src="app.js?v=23"></script>
+<script src="config.js?v=24"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>
