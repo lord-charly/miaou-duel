@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='12';
+const VERSION='13';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -150,7 +150,8 @@ const cellAt=(x,y)=>{const el=document.elementFromPoint(x,y);const b=el&&el.clos
 $('board').addEventListener('pointerdown',e=>{if(!S||S.done||busy_)return;const i=cellAt(e.clientX,e.clientY);if(i<0||S.giv.includes(i))return;e.preventDefault();
   if(S.mark[i]===2){drag=null;return}
   const now=Date.now();
-  if(lastTap.i===i&&now-lastTap.at<DOUBLE_MS){ // double toucher : on annule le premier toucher et on tente un chat
+  // double toucher sur une case qui était VIDE : chat. Sur une croix, les touchers ne font que poser/enlever la croix (jamais d'erreur)
+  if(lastTap.i===i&&now-lastTap.at<DOUBLE_MS&&lastTap.prev===0&&S.mark[i]===1){ // on annule le premier toucher et on tente un chat
     S.mark[i]=lastTap.prev;S.undo.pop();lastTap={i:-1,at:0,prev:0};drag=null;tryCat(i);return}
   const v=S.mark[i];lastTap={i,at:now,prev:v};snap();
   if(v===0){S.mark[i]=1;drag={mode:'x',start:i,moved:false}}
