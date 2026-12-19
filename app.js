@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='13';
+const VERSION='14';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -122,7 +122,7 @@ function render(){const N=S.N,cats=catsOn();
   for(let i=0;i<N*N;i++){const r=Math.floor(i/N),c=i%N,k=S.reg[i];
     const st=[`background:${ZONES[k]}`];
         const v=S.mark[i],cls=['q'];if(S.giv.includes(i))cls.push('lock');if(S.hinted.includes(i))cls.push('hint');if(i===justPlaced)cls.push('newcat');
-    const inner=v===2?cat('#fff4e6'):v===1?'<span class="xm">✕</span>':(blocked(i)&&store.get('assist2',false)?'<span class="dot"></span>':'');
+    const inner=v===2?cat('#fff4e6'):v===1?'<svg class="xm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5"/></svg>':(blocked(i)&&store.get('assist2',false)?'<span class="dot"></span>':'');
     h+=`<button class="${cls.join(' ')}" data-i="${i}" style="${st.join(';')}" aria-label="Ligne ${r+1} colonne ${c+1}${v===2?' : chat':v===1?' : barrée':''}">${inner}</button>`}
   const b=$('board');b.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;b.innerHTML=h;justPlaced=-1;
   $('sTime').textContent=fmt(S.t);
