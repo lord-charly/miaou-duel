@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miaou Duel</title>
-<meta name="miaou-version" content="21">
+<meta name="miaou-version" content="22">
 <meta name="description" content="Puzzle de chats, en duel à distance avec une amie.">
 <meta name="theme-color" content="#f8f1ea">
 <meta name="color-scheme" content="light only">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 <main>
@@ -122,6 +122,11 @@
     <h2>En attente</h2>
     <div class="list" id="wait"></div>
   </div>
+  <div class="card" id="bestCard" hidden>
+    <h2>Meilleurs scores</h2>
+    <p class="mute small">Le plus petit score de chacun par niveau, sur vos duels. Le meilleur de chaque niveau est en couleur.</p>
+    <table class="best"><thead><tr><th>Joueur</th><th>Facile</th><th>Moyen</th><th>Difficile</th></tr></thead><tbody id="best"></tbody></table>
+  </div>
   <div class="card" id="doneCard" hidden>
     <h2>Derniers duels</h2>
     <div class="list" id="done"></div>
@@ -194,7 +199,7 @@
 </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="config.js?v=22"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

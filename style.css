@@ -130,3 +130,12 @@ button[disabled]{opacity:.45;cursor:default}
 .it.opp>span:first-child{min-width:0}
 button.sm{min-height:40px;padding:8px 14px;border-radius:999px;font-size:15px;flex:none}
 .row.nowrap{flex-wrap:nowrap;gap:6px}
+
+table.best{width:100%;border-collapse:separate;border-spacing:0 6px;margin-top:6px;font-variant-numeric:tabular-nums}
+table.best th{font-size:13px;color:var(--mute);font-weight:800;text-align:center;padding:0 4px}
+table.best th:first-child,table.best td:first-child{text-align:left}
+table.best td{background:var(--peer);padding:10px 6px;text-align:center;font-weight:800;font-size:15px;white-space:nowrap}
+table.best td:first-child{border-radius:12px 0 0 12px;padding-left:12px;max-width:7em;overflow:hidden;text-overflow:ellipsis}
+table.best td:last-child{border-radius:0 12px 12px 0}
+table.best td.win{background:var(--acc);color:#fff}
+table.best tr.me td:first-child{color:var(--acc)}

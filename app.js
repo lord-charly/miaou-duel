@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='21';
+const VERSION='22';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -255,6 +255,14 @@ function renderHome(){
     return `<button class="it" data-play="${esc(x.id)}"><span><b>${t}</b><small>${sub}</small></span><em>${cur?'Reprendre':'Jouer'}</em></button>`}).join('');
   $('waitCard').hidden=!wait.length;
   $('wait').innerHTML=wait.map(x=>`<button class="it e" data-see="${esc(x.id)}"><span><b>${esc(nm(x.oid))} doit jouer</b><small>${NAMES_D[x.d]} · ton score ${fs(x.mine)} · ${when(x.at)}</small></span><em>Attente</em></button>`).join('');
+  // meilleurs scores par niveau : toi et chacun de tes adversaires (sur vos duels)
+  const B=new Map([['me',{name:'Toi',b:[null,null,null],n:0}]]);
+  const add=(k,name,d,r)=>{if(!B.has(k))B.set(k,{name,b:[null,null,null],n:0});const e=B.get(k);e.n++;if(!e.b[d]||score(r)<score(e.b[d]))e.b[d]=r};
+  for(const x of L){if(x.mine)add('me','Toi',x.d,x.mine);if(x.opp&&x.oid)add(x.oid,nm(x.oid),x.d,x.opp)}
+  const rowsB=[...B.values()].filter(e=>e.n);
+  $('bestCard').hidden=!rowsB.length;
+  const top=[0,1,2].map(d=>Math.min(...rowsB.map(e=>e.b[d]?score(e.b[d]):Infinity)));
+  $('best').innerHTML=rowsB.sort((a,b)=>(b.name==='Toi')-(a.name==='Toi')||a.name.localeCompare(b.name)).map(e=>`<tr${e.name==='Toi'?' class="me"':''}><td>${esc(e.name)}</td>${[0,1,2].map(d=>`<td${e.b[d]&&score(e.b[d])===top[d]?' class="win"':''}>${e.b[d]?fs(e.b[d]):'—'}</td>`).join('')}</tr>`).join('');
   $('doneCard').hidden=!done.length;
   $('done').innerHTML=done.slice(0,12).map(x=>{const v=verdict(x);const nw=seen['r:'+x.id]?'':'<span class="new">nouveau</span>';
     return `<button class="it ${v}" data-see="${esc(x.id)}"><span><b>${v==='w'?'Gagné':v==='l'?'Perdu':'Égalité'} contre ${esc(nm(x.oid))}${nw}</b><small>${NAMES_D[x.d]} · ${fs(x.mine)} contre ${fs(x.opp)}</small></span><em>${v==='w'?'V':v==='l'?'D':'N'}</em></button>`}).join('');
