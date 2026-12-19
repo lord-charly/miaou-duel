@@ -121,3 +121,7 @@ button[disabled]{opacity:.45;cursor:default}
 
 .rh{font:800 20px/1.2 "Baloo 2",sans-serif;margin:14px 0 4px}
 .score-rules{list-style:none;padding-left:0}.score-rules li{padding-left:0}
+
+#board.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@media(prefers-reduced-motion:reduce){#board.shake,.q.bad{animation:none}}

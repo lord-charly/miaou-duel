@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='11';
+const VERSION='12';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -62,11 +62,11 @@ function make(seed,d){const N=SIZES[d];const r=rng(seed);
 const CFG=window.MIAOU_CONFIG||{};
 const ONLINE=!!(CFG.supabaseUrl&&CFG.supabaseKey);
 const fmt=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const score=x=>x.m>=3?1e9:x.t+30*x.m+60*(x.h||0);
-const fs=x=>x.m>=3?'ratée':fmt(score(x));
+const score=x=>x.t+30*x.m+60*(x.h||0);
+const fs=x=>fmt(score(x));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=(v,max)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=0?Math.min(v,max):0};
-const detail=x=>x.m>=3?'3 cœurs perdus, grille ratée':`${fmt(x.t)}, ${x.m} erreur${x.m>1?'s':''}${x.h?`, ${x.h} indice${x.h>1?'s':''}`:''}`;
+const detail=x=>`${fmt(x.t)}, ${x.m} erreur${x.m>1?'s':''}${x.h?`, ${x.h} indice${x.h>1?'s':''}`:''}`;
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const newSeed=()=>Math.floor(Math.random()*2**31);
@@ -98,8 +98,6 @@ function notifyOthers(duel){if(!ONLINE||!me)return;
   fetch(`${CFG.supabaseUrl}/functions/v1/notify`,{method:'POST',headers:headers(),body:JSON.stringify({room:me.room,player:me.player,duel})}).catch(()=>{})}
 
 /* ---------- game ---------- */
-const HEARTS=3;
-const lost=x=>x.m>=HEARTS;
 function start(seed,d,duelId,daily){
   const {N,sol,reg,giv}=make(seed,d);
   const mark=Array(N*N).fill(0);for(const i of giv)mark[i]=2;
@@ -111,12 +109,12 @@ function gameKey(){return S.duelId||(S.daily?'daily':'solo')}
 function save(){if(!S)return;const g=games();const k=gameKey();if(S.done)delete g[k];else g[k]=S;store.set('games2',g)}
 function openGame(){show('game');$('gTitle').textContent=(S.duelId?'Duel · ':S.daily?'Grille du jour · ':'')+NAMES_D[S.d];renderVs();render();run()}
 function renderVs(){const v=$('vs');const x=S&&S.duelId&&info(S.duelId);
-  if(x&&x.opp){v.classList.remove('hidden');v.innerHTML=lost(x.opp)?`<b>${esc(nm(x.oid))}</b> a perdu ses 3 cœurs : finis la grille pour gagner !`:`<b>${esc(nm(x.oid))}</b> a fait ${esc(detail(x.opp))} → score à battre <b>${fs(x.opp)}</b>`}
+  if(x&&x.opp){v.classList.remove('hidden');v.innerHTML=`<b>${esc(nm(x.oid))}</b> a fait ${esc(detail(x.opp))} → score à battre <b>${fs(x.opp)}</b>`}
   else if(S&&S.duelId){v.classList.remove('hidden');v.textContent='Ton amie recevra ce défi dès que tu auras fini.'}
   else v.classList.add('hidden')}
 function run(){clearInterval(tick);tick=setInterval(()=>{if(!S||S.done||document.hidden||!visible('game'))return;S.t++;$('sTime').textContent=fmt(S.t);if(S.t%5===0)save()},1000)}
 
-let justPlaced=-1;
+let justPlaced=-1,busy_=false;
 const catsOn=()=>S.mark.map((v,i)=>v===2?i:-1).filter(i=>i>=0);
 function render(){const N=S.N,cats=catsOn();
   const blocked=i=>cats.some(c=>c!==i&&touches(N,S.reg,c,i));
@@ -128,19 +126,20 @@ function render(){const N=S.N,cats=catsOn();
     h+=`<button class="${cls.join(' ')}" data-i="${i}" style="${st.join(';')}" aria-label="Ligne ${r+1} colonne ${c+1}${v===2?' : chat':v===1?' : barrée':''}">${inner}</button>`}
   const b=$('board');b.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;b.innerHTML=h;justPlaced=-1;
   $('sTime').textContent=fmt(S.t);
-  $('sHearts').innerHTML=[...Array(HEARTS)].map((_,k)=>`<svg viewBox="0 0 24 24" class="hrt${k<HEARTS-S.m?'':' off'}"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.4 2.3 4.5 6 4.5c2.2 0 3.6 1.2 4.4 2.4h3.2c.8-1.2 2.2-2.4 4.4-2.4 3.7 0 5.6 3.9 4 7.2C19.5 16.4 12 21 12 21z"/></svg>`).join('');
+  $('sErr').textContent=S.m;
   $('sHint').textContent=S.h;$('sCats').textContent=`${cats.length}/${N}`;
   $('tAssist').setAttribute('aria-pressed',store.get('assist2',false));
 }
 function snap(){S.undo.push(S.mark.slice());if(S.undo.length>300)S.undo.shift()}
 function tryCat(i){const N=S.N,r=Math.floor(i/N),c=i%N;
+  if(busy_)return;
   if(S.sol[r]===c){snap();S.mark[i]=2;justPlaced=i;render();save();check();return}
-  // mauvaise case : un cœur en moins, la case est barrée
-  S.m++;snap();S.mark[i]=1;try{navigator.vibrate?.(120)}catch(e){}
-  render();const el=$('board').querySelector(`[data-i="${i}"]`);if(el){el.classList.add('bad');}
-  save();
-  if(lost(S)){S.done=true;save();clearInterval(tick);setTimeout(finish,700)}
-  else toast(S.m===HEARTS-1?'Pas de chat ici… plus qu\'un cœur !':'Pas de chat ici : un cœur en moins.')}
+  // mauvaise case : la grille recommence depuis le début (le chrono continue, +30 s au score)
+  S.m++;busy_=true;try{navigator.vibrate?.(200)}catch(e){}
+  S.mark[i]=1;render();const el=$('board').querySelector(`[data-i="${i}"]`);if(el)el.classList.add('bad');$('board').classList.add('shake');
+  toast('Pas de chat ici ! La grille recommence (+30 s).');
+  setTimeout(()=>{S.mark=S.mark.map((v,k)=>S.giv.includes(k)||S.hinted.includes(k)?2:0);S.undo=[];busy_=false;$('board').classList.remove('shake');render();save()},800);
+  save()}
 function check(){if(catsOn().length===S.N){S.done=true;save();clearInterval(tick);setTimeout(finish,350)}}
 
 // un toucher : vide ↔ ✕ ; deux touchers rapides : chat ; un chat posé est définitif (il est forcément juste)
@@ -148,7 +147,7 @@ function check(){if(catsOn().length===S.N){S.done=true;save();clearInterval(tick
 let drag=null,lastTap={i:-1,at:0,prev:0};
 const DOUBLE_MS=350;
 const cellAt=(x,y)=>{const el=document.elementFromPoint(x,y);const b=el&&el.closest&&el.closest('.q');return b&&$('board').contains(b)?+b.dataset.i:-1};
-$('board').addEventListener('pointerdown',e=>{if(!S||S.done)return;const i=cellAt(e.clientX,e.clientY);if(i<0||S.giv.includes(i))return;e.preventDefault();
+$('board').addEventListener('pointerdown',e=>{if(!S||S.done||busy_)return;const i=cellAt(e.clientX,e.clientY);if(i<0||S.giv.includes(i))return;e.preventDefault();
   if(S.mark[i]===2){drag=null;return}
   const now=Date.now();
   if(lastTap.i===i&&now-lastTap.at<DOUBLE_MS){ // double toucher : on annule le premier toucher et on tente un chat
@@ -235,9 +234,9 @@ async function flush(){if(!me)return;const p=store.get('pending',[]);if(!p.lengt
 
 async function finish(){
   const mine={t:S.t,m:S.m,h:S.h};
-  if(!S.duelId){endId=null;$('eTitle').textContent=lost(mine)?'Plus de cœurs…':'Grille terminée !';$('eBars').innerHTML=lost(mine)?'':bars([['Toi',mine]]);
-    $('eTxt').textContent=lost(mine)?'Trois chats mal placés : la grille est perdue. Retente ta chance !':`Ton score : ${fs(mine)} (${detail(mine)}).`;
-    if(S.daily&&!lost(mine)){const b=store.get('dailyBest',{});if(!b[S.daily]||score(mine)<score(b[S.daily]))b[S.daily]=mine;store.set('dailyBest',b)}
+  if(!S.duelId){endId=null;$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',mine]]);
+    $('eTxt').textContent=`Ton score : ${fs(mine)} (${detail(mine)}).`;
+    if(S.daily){const b=store.get('dailyBest',{});if(!b[S.daily]||score(mine)<score(b[S.daily]))b[S.daily]=mine;store.set('dailyBest',b)}
     $('again').textContent='Nouvelle partie';show('end');return}
   const r={duel:S.duelId,u:uid,t:mine.t,m:mine.m,h:mine.h,at:Date.now()};
   results.set(S.duelId+'_'+uid,r);markSeen('r:'+S.duelId);
@@ -245,8 +244,8 @@ async function finish(){
   if(!await sendResult(r)){store.set('pending',[...store.get('pending',[]),r]);toast("Résultat gardé sur ce téléphone, il partira dès que le réseau revient.")}
   else refresh()
 }
-function bars(rows){const mx=Math.max(1,...rows.map(r=>lost(r[1])?0:score(r[1])));
-  return rows.map(([n,x],i)=>`<div class="bar${i?' o':''}"><span>${esc(n)}</span><div><i style="width:${lost(x)?100:Math.max(6,score(x)/mx*100)}%"></i></div><b>${fs(x)}</b></div>`).join('')}
+function bars(rows){const mx=Math.max(1,...rows.map(r=>score(r[1])));
+  return rows.map(([n,x],i)=>`<div class="bar${i?' o':''}"><span>${esc(n)}</span><div><i style="width:${Math.max(6,score(x)/mx*100)}%"></i></div><b>${fs(x)}</b></div>`).join('')}
 function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen('r:'+id);
   if(x.opp){const v=verdict(x);$('eTitle').textContent=v==='w'?'Victoire !':v==='l'?`${nm(x.oid)} gagne`:'Égalité parfaite';
     $('eBars').innerHTML=bars([['Toi',x.mine],[nm(x.oid),x.opp]]);

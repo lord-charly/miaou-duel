@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miaou Duel</title>
-<meta name="miaou-version" content="11">
+<meta name="miaou-version" content="12">
 <meta name="description" content="Puzzle de chats, en duel à distance avec une amie.">
 <meta name="theme-color" content="#f8f1ea">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <main>
@@ -52,16 +52,15 @@
       <li><b>Un chat par zone de couleur.</b></li>
       <li><b>Un seul chat par ligne et par colonne.</b></li>
       <li><b>Les chats ne se touchent jamais</b>, même en diagonale.</li>
-      <li><b>3 cœurs :</b> un chat posé au mauvais endroit coûte un cœur. Tout se trouve par logique, sans deviner.</li>
+      <li><b>Pas le droit à l'erreur :</b> un chat posé au mauvais endroit fait recommencer la grille depuis le début (le chrono continue). Tout se trouve par logique, sans deviner.</li>
     </ol>
     <h3 class="rh">Points et malus</h3>
     <ul class="rules score-rules">
       <li><b>Ton score, c'est ton temps</b>, plus les malus. Le plus petit score gagne.</li>
-      <li><b>+30 s</b> par cœur perdu (chat mal placé).</li>
+      <li><b>+30 s</b> par erreur (chat mal placé), en plus du temps perdu à recommencer.</li>
       <li><b>+60 s</b> par indice utilisé.</li>
-      <li><b>3 cœurs perdus = grille ratée :</b> elle perd contre n'importe quelle grille finie. Si vous ratez toutes les deux, c'est égalité.</li>
     </ul>
-    <p class="mute small">Exemple : 4:10 de jeu, 1 cœur perdu et 1 indice donnent 4:10 + 0:30 + 1:00 = <b>5:40</b>.</p>
+    <p class="mute small">Exemple : 4:10 de jeu, 1 erreur et 1 indice donnent 4:10 + 0:30 + 1:00 = <b>5:40</b>.</p>
     <p class="mute small">Touche une case pour la barrer (✕), touche la croix pour l'enlever. Touche deux fois rapidement pour poser un chat : un chat bien placé reste, on ne peut plus l'enlever. Glisse le doigt pour barrer plusieurs cases d'un coup. Un chat avec un cadenas est déjà placé pour t'aider à démarrer.</p>
   </div>
   <div class="card">
@@ -130,16 +129,15 @@
       <li><b>Un chat par zone de couleur.</b></li>
       <li><b>Un seul chat par ligne et par colonne.</b></li>
       <li><b>Les chats ne se touchent jamais</b>, même en diagonale.</li>
-      <li><b>3 cœurs :</b> un chat posé au mauvais endroit coûte un cœur. Tout se trouve par logique, sans deviner.</li>
+      <li><b>Pas le droit à l'erreur :</b> un chat posé au mauvais endroit fait recommencer la grille depuis le début (le chrono continue). Tout se trouve par logique, sans deviner.</li>
     </ol>
     <h3 class="rh">Points et malus</h3>
     <ul class="rules score-rules">
       <li><b>Ton score, c'est ton temps</b>, plus les malus. Le plus petit score gagne.</li>
-      <li><b>+30 s</b> par cœur perdu (chat mal placé).</li>
+      <li><b>+30 s</b> par erreur (chat mal placé), en plus du temps perdu à recommencer.</li>
       <li><b>+60 s</b> par indice utilisé.</li>
-      <li><b>3 cœurs perdus = grille ratée :</b> elle perd contre n'importe quelle grille finie. Si vous ratez toutes les deux, c'est égalité.</li>
     </ul>
-    <p class="mute small">Exemple : 4:10 de jeu, 1 cœur perdu et 1 indice donnent 4:10 + 0:30 + 1:00 = <b>5:40</b>.</p>
+    <p class="mute small">Exemple : 4:10 de jeu, 1 erreur et 1 indice donnent 4:10 + 0:30 + 1:00 = <b>5:40</b>.</p>
     <p class="mute small">Touche une case pour la barrer (✕), touche la croix pour l'enlever. Touche deux fois rapidement pour poser un chat : un chat bien placé reste, on ne peut plus l'enlever. Glisse le doigt pour barrer plusieurs cases d'un coup. Un chat avec un cadenas est déjà placé pour t'aider à démarrer.</p>
   </div>
   <div class="card" id="roomCard" hidden>
@@ -151,7 +149,7 @@
     <p class="mute small" id="inviteOk"></p>
     <div class="row" style="margin-top:6px"><button class="ghost" id="leave">Changer de salon</button></div>
   </div>
-  <p class="mute" style="text-align:center;margin-top:16px">Score = temps + 30 s par cœur perdu + 60 s par indice. Le plus petit gagne. Trois cœurs perdus = grille ratée.</p>
+  <p class="mute" style="text-align:center;margin-top:16px">Score = temps + 30 s par erreur + 60 s par indice. Le plus petit gagne. Une erreur fait recommencer la grille.</p>
 </section>
 
 <!-- GAME -->
@@ -159,7 +157,7 @@
   <div class="top"><button id="back" aria-label="Accueil">‹ Accueil</button><span id="gTitle">Moyen</span><span style="min-width:44px"></span></div>
   <div class="stats">
     <div class="stat"><b id="sTime">0:00</b><span>temps</span></div>
-    <div class="stat"><b id="sHearts" class="hearts"></b><span>cœurs</span></div>
+    <div class="stat"><b id="sErr">0</b><span>erreurs</span></div>
     <div class="stat"><b id="sCats">0/8</b><span>chats</span></div>
   </div>
   <div class="vs hidden" id="vs"></div>
@@ -196,7 +194,7 @@
 </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
