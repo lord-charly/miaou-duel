@@ -44,6 +44,16 @@
     <p id="jErr" class="hidden" style="color:var(--bad);font-weight:700"></p>
   </div>
   <div class="card">
+    <h2>Règles</h2>
+    <ol class="rules">
+      <li><b>Un chat par zone de couleur.</b></li>
+      <li><b>Un seul chat par ligne et par colonne.</b></li>
+      <li><b>Les chats ne se touchent jamais</b>, même en diagonale.</li>
+      <li><b>3 cœurs :</b> un chat posé au mauvais endroit coûte un cœur. Tout se trouve par logique, sans deviner.</li>
+    </ol>
+    <p class="mute small">Touche une case une fois pour la barrer (✕), une deuxième fois pour y poser un chat. Glisse le doigt pour barrer plusieurs cases d'un coup. Un chat avec un cadenas est déjà placé pour t'aider à démarrer.</p>
+  </div>
+  <div class="card">
     <h2>Juste jouer</h2>
     <p class="mute">La partie solo marche sans salon, même hors ligne.</p>
     <div class="row"><button class="ghost" id="jSolo">Partie solo</button></div>
@@ -62,14 +72,19 @@
     <h2>Lancer un défi</h2>
     <p class="mute" id="duelHelp">Tu joues une grille, ton amie reçoit une notification et joue exactement la même.</p>
     <div class="seg" id="diffSeg">
-      <button data-d="0" aria-pressed="false">Facile</button>
-      <button data-d="1" aria-pressed="true">Moyen</button>
-      <button data-d="2" aria-pressed="false">Difficile</button>
+      <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
+      <button data-d="1" aria-pressed="true">Moyen<small>8×8</small></button>
+      <button data-d="2" aria-pressed="false">Difficile<small>9×9</small></button>
     </div>
     <div class="row" style="margin-top:12px">
       <button class="pri" id="newDuel">Nouveau défi</button>
       <button class="ghost" id="newSolo">Partie solo</button>
     </div>
+  </div>
+  <div class="card">
+    <h2>Grille du jour</h2>
+    <p class="mute" id="dailyTxt">Une grille Moyenne différente chaque jour.</p>
+    <div class="row"><button class="ghost" id="daily">Jouer la grille du jour</button></div>
   </div>
   <div class="card" id="resumeCard" hidden>
     <h2>Partie solo en cours</h2>
@@ -85,6 +100,16 @@
     <div id="tally"></div>
     <div class="list" id="done"></div>
   </div>
+  <div class="card">
+    <h2>Règles</h2>
+    <ol class="rules">
+      <li><b>Un chat par zone de couleur.</b></li>
+      <li><b>Un seul chat par ligne et par colonne.</b></li>
+      <li><b>Les chats ne se touchent jamais</b>, même en diagonale.</li>
+      <li><b>3 cœurs :</b> un chat posé au mauvais endroit coûte un cœur. Tout se trouve par logique, sans deviner.</li>
+    </ol>
+    <p class="mute small">Touche une case une fois pour la barrer (✕), une deuxième fois pour y poser un chat. Glisse le doigt pour barrer plusieurs cases d'un coup. Un chat avec un cadenas est déjà placé pour t'aider à démarrer.</p>
+  </div>
   <div class="card" id="roomCard" hidden>
     <h2>Réglages</h2>
     <div id="pushBox">
@@ -97,25 +122,25 @@
     <p class="mute small" id="inviteOk"></p>
     <div class="row" style="margin-top:6px"><button class="ghost" id="leave">Changer de salon</button></div>
   </div>
-  <p class="mute" style="color:#fff;text-align:center;margin-top:16px">Score = temps + 30 s par erreur + 60 s par indice. Le plus petit gagne.</p>
+  <p class="mute" style="color:#fff;text-align:center;margin-top:16px">Score = temps + 30 s par cœur perdu + 60 s par indice. Le plus petit gagne. Trois cœurs perdus = grille ratée.</p>
 </section>
 
 <!-- GAME -->
 <section id="game" class="hidden">
-  <div class="top"><button id="back" aria-label="Accueil">‹ Accueil</button><span id="gTitle">Moyen</span><button id="modeBtn" aria-label="Basculer chats ou chiffres">Chiffres</button></div>
+  <div class="top"><button id="back" aria-label="Accueil">‹ Accueil</button><span id="gTitle">Moyen</span><span style="min-width:44px"></span></div>
   <div class="stats">
     <div class="stat"><b id="sTime">0:00</b><span>temps</span></div>
-    <div class="stat"><b id="sErr">0</b><span>erreurs</span></div>
-    <div class="stat"><b id="sHint">0</b><span>indices</span></div>
+    <div class="stat"><b id="sHearts" class="hearts"></b><span>cœurs</span></div>
+    <div class="stat"><b id="sCats">0/8</b><span>chats</span></div>
   </div>
   <div class="vs hidden" id="vs"></div>
   <div id="board" role="grid" aria-label="Grille"></div>
-  <div class="pad" id="pad"></div>
+  <p class="mute small help">Touche une case : ✕ puis chat. Glisse le doigt pour barrer plusieurs cases.</p>
   <div class="tools">
     <button id="tUndo">Annuler</button>
-    <button id="tErase">Effacer</button>
-    <button id="tNote" aria-pressed="false">Notes</button>
-    <button id="tHint">Indice</button>
+    <button id="tRestart">Effacer</button>
+    <button id="tAssist" aria-pressed="true">Aide</button>
+    <button id="tHint">Indice <small id="sHint">0</small></button>
   </div>
 </section>
 

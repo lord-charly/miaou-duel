@@ -34,7 +34,9 @@ async function db(path: string, init: RequestInit = {}) {
 }
 
 type Res = { player: string; t: number; m: number; h: number };
-const score = (x: Res) => x.t + 30 * x.m + 60 * x.h;
+const lost = (x: Res) => x.m >= 3;
+const score = (x: Res) => (lost(x) ? 1e9 : x.t + 30 * x.m + 60 * x.h);
+const show = (x: Res) => (lost(x) ? "grille ratée" : fmt(score(x)));
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 Deno.serve(async (req) => {
@@ -65,11 +67,13 @@ Deno.serve(async (req) => {
       let title: string, body: string;
       if (!theirs) {
         title = `${me.name} t'a lancé un défi !`;
-        body = `Grille ${LEVELS[du.d] ?? ""} · score à battre ${fmt(score(mine))}`;
+        body = lost(mine)
+          ? `Grille ${LEVELS[du.d] ?? ""} · ${me.name} a perdu ses 3 cœurs, à toi de la finir !`
+          : `Grille ${LEVELS[du.d] ?? ""} · score à battre ${fmt(score(mine))}`;
       } else {
         const a = score(theirs), b = score(mine);
         title = `${me.name} a joué ton défi`;
-        body = a < b ? `Tu gagnes ! ${fmt(a)} contre ${fmt(b)}` : a > b ? `${me.name} gagne : ${fmt(b)} contre ${fmt(a)}` : `Égalité parfaite : ${fmt(a)}`;
+        body = a < b ? `Tu gagnes ! ${show(theirs)} contre ${show(mine)}` : a > b ? `${me.name} gagne : ${show(mine)} contre ${show(theirs)}` : `Égalité : ${show(mine)}`;
       }
       const payload = JSON.stringify({ title, body, tag: `duel-${duel}`, url: theirs ? "./" : `./?duel=${duel}` });
       for (const s of subs.filter((s) => s.player === o.id)) {

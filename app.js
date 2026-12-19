@@ -1,35 +1,67 @@
 /* Miaou Duel */
 {
 const $=id=>document.getElementById(id);
-const COLORS=['#ff6b6b','#ffa53d','#f5c518','#5cc46b','#2bb3c0','#4a7cf0','#9b6cf0','#ef6fb4','#8d6e63'];
 const NAMES_D=['Facile','Moyen','Difficile'];
-const CLUES=[40,32,26];
+const SIZES=[6,8,9];
+const ZONES=['#ffb3ba','#ffd6a5','#fdf0a0','#c5ecbe','#b5dcff','#d4c4ff','#ffc4e4','#bdeee4','#e8d5c4'];
 const store={get(k,d){try{const v=localStorage.getItem('miaou.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('miaou.'+k,JSON.stringify(v))}catch(e){}}};
 
-function cat(n){const c=COLORS[n-1];const eye='#2b1a12';
-return `<svg viewBox="0 0 40 40" aria-label="chat ${n}"><path d="M6 16 L8 3 L17 10 Z M34 16 L32 3 L23 10 Z" fill="${c}"/><path d="M9 13 L9.5 7 L14 10.5 Z M31 13 L30.5 7 L26 10.5Z" fill="#fff" opacity=".45"/><ellipse cx="20" cy="22" rx="15" ry="13" fill="${c}"/><ellipse cx="14" cy="21" rx="2.6" ry="3.2" fill="#fff"/><ellipse cx="26" cy="21" rx="2.6" ry="3.2" fill="#fff"/><circle cx="14.4" cy="21.6" r="1.6" fill="${eye}"/><circle cx="26.4" cy="21.6" r="1.6" fill="${eye}"/><path d="M18.5 26 h3 l-1.5 1.8z" fill="#ff8fa3"/><path d="M20 27.8 q-2 2.4 -4 .8 M20 27.8 q2 2.4 4 .8" stroke="${eye}" stroke-width=".9" fill="none" stroke-linecap="round"/><path d="M4 24 h7 M4 27 l7 -1 M36 24 h-7 M36 27 l-7 -1" stroke="#fff" stroke-width=".7" opacity=".8"/><text x="20" y="38.5" font-size="7" font-weight="800" text-anchor="middle" fill="${eye}" font-family="Nunito,sans-serif" opacity=".55">${n}</text></svg>`}
-for(const el of document.querySelectorAll('.heroCat'))el.innerHTML=cat(2).replace('<svg','<svg width="84" height="84"').replace(/<text[^>]*>2<\/text>/,'');
+function cat(c){c=c||'#ff8a3d';const eye='#2b1a12';
+return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 16 L8 3 L17 10 Z M34 16 L32 3 L23 10 Z" fill="${c}" stroke="${eye}" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 13 L9.5 7 L14 10.5 Z M31 13 L30.5 7 L26 10.5Z" fill="#fff" opacity=".45"/><ellipse cx="20" cy="22" rx="15" ry="13" fill="${c}" stroke="${eye}" stroke-width="1.2"/><ellipse cx="14" cy="21" rx="2.6" ry="3.2" fill="#fff"/><ellipse cx="26" cy="21" rx="2.6" ry="3.2" fill="#fff"/><circle cx="14.4" cy="21.6" r="1.6" fill="${eye}"/><circle cx="26.4" cy="21.6" r="1.6" fill="${eye}"/><path d="M18.5 26 h3 l-1.5 1.8z" fill="#ff8fa3"/><path d="M20 27.8 q-2 2.4 -4 .8 M20 27.8 q2 2.4 4 .8" stroke="${eye}" stroke-width=".9" fill="none" stroke-linecap="round"/><path d="M4 24 h7 M4 27 l7 -1 M36 24 h-7 M36 27 l-7 -1" stroke="#fff" stroke-width=".7" opacity=".8"/></svg>`}
+for(const el of document.querySelectorAll('.heroCat'))el.innerHTML=cat('#ffa53d').replace('<svg','<svg width="84" height="84"');
 
-/* ---------- seeded sudoku ---------- */
+/* ---------- générateur de grilles (déterministe : même graine = même grille sur les deux téléphones) ---------- */
 function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-const R=i=>Math.floor(i/9),C=i=>i%9,B=i=>Math.floor(R(i)/3)*3+Math.floor(C(i)/3);
-function cand(g,i){let m=0;const r=R(i),c=C(i),br=r-r%3,bc=c-c%3;for(let k=0;k<9;k++){m|=1<<g[r*9+k];m|=1<<g[k*9+c];m|=1<<g[(br+Math.floor(k/3))*9+bc+k%3]}return m}
-function fill(g,r){const i=g.indexOf(0);if(i<0)return true;const m=cand(g,i);for(const v of shuffle([1,2,3,4,5,6,7,8,9],r)){if(m&(1<<v))continue;g[i]=v;if(fill(g,r))return true}g[i]=0;return false}
-function count(g,lim){let best=-1,bm=0,bc=10;for(let i=0;i<81;i++){if(g[i])continue;const m=cand(g,i);let n=0;for(let v=1;v<=9;v++)if(!(m&(1<<v)))n++;if(n<bc){bc=n;best=i;bm=m;if(n<2)break}}
-if(best<0)return 1;if(bc===0)return 0;let t=0;for(let v=1;v<=9;v++){if(bm&(1<<v))continue;g[best]=v;t+=count(g,lim-t);if(t>=lim)break}g[best]=0;return t}
-function make(seed,d){const r=rng(seed);const sol=Array(81).fill(0);fill(sol,r);const p=sol.slice();let clues=81;
-for(const i of shuffle([...Array(81).keys()],r)){if(clues<=CLUES[d])break;const v=p[i];p[i]=0;if(count(p.slice(),2)!==1)p[i]=v;else clues--}
-return{sol,giv:p}}
+function nb4(N,i){const r=Math.floor(i/N),c=i%N,o=[];if(r)o.push(i-N);if(r<N-1)o.push(i+N);if(c)o.push(i-1);if(c<N-1)o.push(i+1);return o}
+// une colonne par ligne, sans contact en diagonale entre deux lignes voisines
+function perm(N,r){const p=[],used=new Set();(function go(i){if(i===N)return true;for(const c of shuffle([...Array(N).keys()],r)){if(used.has(c)||(i&&Math.abs(c-p[i-1])<2))continue;p[i]=c;used.add(c);if(go(i+1))return true;used.delete(c)}return false})(0);return p}
+// les zones poussent à partir de chaque chat de la solution
+function grow(N,sol,r){const reg=Array(N*N).fill(-1);sol.forEach((c,i)=>reg[i*N+c]=i);let left=N*N-N;
+  while(left){const k=Math.floor(r()*N);const cells=[];for(let i=0;i<N*N;i++)if(reg[i]===k)for(const j of nb4(N,i))if(reg[j]<0)cells.push(j);
+    if(!cells.length)continue;reg[cells[Math.floor(r()*cells.length)]]=k;left--}return reg}
+function solveAll(N,reg,lim){const out=[];const col=Array(N).fill(false),rg=Array(N).fill(false),p=[];
+  (function go(i){if(out.length>=lim)return;if(i===N){out.push(p.slice());return}
+    for(let c=0;c<N;c++){const k=reg[i*N+c];if(col[c]||rg[k]||(i&&Math.abs(c-p[i-1])<2))continue;col[c]=rg[k]=true;p[i]=c;go(i+1);col[c]=rg[k]=false}})(0);return out}
+function connected(N,reg,k,skip){const cells=[];for(let i=0;i<N*N;i++)if(reg[i]===k&&i!==skip)cells.push(i);if(!cells.length)return false;
+  const seen=new Set([cells[0]]),st=[cells[0]];while(st.length){const i=st.pop();for(const j of nb4(N,i))if(j!==skip&&reg[j]===k&&!seen.has(j)){seen.add(j);st.push(j)}}return seen.size===cells.length}
+// retouche les zones jusqu'à ce qu'il ne reste qu'une solution
+function makeUnique(N,sol,reg,r){for(let it=0;it<300;it++){const s=solveAll(N,reg,2);if(s.length===1)return true;const alt=s.find(x=>x.some((c,i)=>c!==sol[i]));
+    let done=false;for(const i of shuffle([...Array(N).keys()].filter(i=>alt[i]!==sol[i]),r)){const cell=i*N+alt[i];const k=reg[cell];if(!connected(N,reg,k,cell))continue;
+      const opts=shuffle(nb4(N,cell).map(j=>reg[j]).filter(x=>x!==k),r);if(!opts.length)continue;reg[cell]=opts[0];done=true;break}
+    if(!done)return false}return false}
+function units(N,reg){const u=[];for(let i=0;i<N;i++){u.push([...Array(N).keys()].map(c=>i*N+c));u.push([...Array(N).keys()].map(r=>r*N+i))}
+  for(let k=0;k<N;k++)u.push([...Array(N*N).keys()].filter(i=>reg[i]===k));return u}
+const touches=(N,reg,a,b)=>{const ra=Math.floor(a/N),ca=a%N,rb=Math.floor(b/N),cb=b%N;return ra===rb||ca===cb||reg[a]===reg[b]||(Math.abs(ra-rb)<=1&&Math.abs(ca-cb)<=1)};
+// vérifie qu'une personne peut tout trouver par logique (cases forcées + « si je pose ici, une zone/ligne/colonne n'a plus de place »)
+function logical(N,reg,givens){const U=units(N,reg);const cand=new Set([...Array(N*N).keys()]);const cats=new Set();
+  const kill=(i,set)=>{for(const j of [...set])if(touches(N,reg,i,j))set.delete(j)};
+  const place=i=>{cats.add(i);kill(i,cand)};givens.forEach(place);
+  while(cats.size<N){let prog=false;
+    for(const u of U){if(u.some(i=>cats.has(i)))continue;const cs=u.filter(i=>cand.has(i));if(!cs.length)return false;if(cs.length===1){place(cs[0]);prog=true;break}}
+    if(prog)continue;
+    for(const i of [...cand]){const t=new Set(cand);kill(i,t);if(U.some(u=>!u.some(j=>cats.has(j)||j===i)&&!u.some(j=>t.has(j)))){cand.delete(i);prog=true}}
+    if(!prog)return false}
+  return true}
+function make(seed,d){const N=SIZES[d];const r=rng(seed);
+  for(let attempt=0;attempt<150;attempt++){const sol=perm(N,r);const reg=grow(N,sol,r);if(!makeUnique(N,sol,reg,r))continue;
+    const order=shuffle([...Array(N).keys()],r);const g=[];const maxG=d===2?1:2;const cells=()=>g.map(i=>i*N+sol[i]);
+    let ok=logical(N,reg,cells());while(!ok&&g.length<maxG){g.push(order[g.length]);ok=logical(N,reg,cells())}
+    if(!ok)continue;if(d===0&&!g.length)g.push(order[0]);
+    return{N,sol,reg,giv:cells()}}
+  // secours (jamais vu en test) : grille unique avec plus de chats de départ
+  const sol=perm(N,r);const reg=grow(N,sol,r);makeUnique(N,sol,reg,r);return{N,sol,reg,giv:[0,1,2].map(i=>i*N+sol[i])}}
+
 
 /* ---------- helpers ---------- */
 const CFG=window.MIAOU_CONFIG||{};
 const ONLINE=!!(CFG.supabaseUrl&&CFG.supabaseKey);
 const fmt=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const score=x=>x.t+30*x.m+60*(x.h||0);
+const score=x=>x.m>=3?1e9:x.t+30*x.m+60*(x.h||0);
+const fs=x=>x.m>=3?'ratée':fmt(score(x));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=(v,max)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=0?Math.min(v,max):0};
-const detail=x=>`${fmt(x.t)}, ${x.m} erreur${x.m>1?'s':''}${x.h?`, ${x.h} indice${x.h>1?'s':''}`:''}`;
+const detail=x=>x.m>=3?'3 cœurs perdus, grille ratée':`${fmt(x.t)}, ${x.m} erreur${x.m>1?'s':''}${x.h?`, ${x.h} indice${x.h>1?'s':''}`:''}`;
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const newSeed=()=>Math.floor(Math.random()*2**31);
@@ -61,62 +93,79 @@ function notifyOthers(duel){if(!ONLINE||!me)return;
   fetch(`${CFG.supabaseUrl}/functions/v1/notify`,{method:'POST',headers:headers(),body:JSON.stringify({room:me.room,player:me.player,duel})}).catch(()=>{})}
 
 /* ---------- game ---------- */
-function start(seed,d,duelId){
-  const {sol,giv}=make(seed,d);
-  S={seed,d,duelId:duelId||null,sol,giv,cur:giv.slice(),notes:Array(81).fill(0),bad:[],m:0,h:0,t:0,sel:giv.indexOf(0),note:false,undo:[],done:false};
+const HEARTS=3;
+const lost=x=>x.m>=HEARTS;
+function start(seed,d,duelId,daily){
+  const {N,sol,reg,giv}=make(seed,d);
+  const mark=Array(N*N).fill(0);for(const i of giv)mark[i]=2;
+  S={v:2,seed,d,duelId:duelId||null,daily:daily||null,N,sol,reg,giv,mark,m:0,h:0,t:0,undo:[],done:false,hinted:[]};
   save();openGame();
 }
-function games(){return store.get('games',{})}
-function save(){if(!S)return;const g=games();const k=S.duelId||'solo';if(S.done)delete g[k];else g[k]=S;store.set('games',g)}
-function openGame(){show('game');$('gTitle').textContent=(S.duelId?'Duel · ':'')+NAMES_D[S.d];renderVs();render();run()}
+function games(){return store.get('games2',{})}
+function gameKey(){return S.duelId||(S.daily?'daily':'solo')}
+function save(){if(!S)return;const g=games();const k=gameKey();if(S.done)delete g[k];else g[k]=S;store.set('games2',g)}
+function openGame(){show('game');$('gTitle').textContent=(S.duelId?'Duel · ':S.daily?'Grille du jour · ':'')+NAMES_D[S.d];renderVs();render();run()}
 function renderVs(){const v=$('vs');const x=S&&S.duelId&&info(S.duelId);
-  if(x&&x.opp){v.classList.remove('hidden');v.innerHTML=`<b>${esc(nm(x.oid))}</b> a fait ${esc(detail(x.opp))} → score à battre <b>${fmt(score(x.opp))}</b>`}
+  if(x&&x.opp){v.classList.remove('hidden');v.innerHTML=lost(x.opp)?`<b>${esc(nm(x.oid))}</b> a perdu ses 3 cœurs : finis la grille pour gagner !`:`<b>${esc(nm(x.oid))}</b> a fait ${esc(detail(x.opp))} → score à battre <b>${fs(x.opp)}</b>`}
   else if(S&&S.duelId){v.classList.remove('hidden');v.textContent='Ton amie recevra ce défi dès que tu auras fini.'}
   else v.classList.add('hidden')}
 function run(){clearInterval(tick);tick=setInterval(()=>{if(!S||S.done||document.hidden||!visible('game'))return;S.t++;$('sTime').textContent=fmt(S.t);if(S.t%5===0)save()},1000)}
 
-function cell(i){const v=S.cur[i];
-  if(v)return mode==='cats'?cat(v):v;
-  const n=S.notes[i];if(!n)return'';let h='<span class="nt">';for(let k=1;k<=9;k++)h+=`<i>${n&(1<<k)?(mode==='cats'?`<svg viewBox="0 0 10 10" width="70%"><circle cx="5" cy="5" r="4" fill="${COLORS[k-1]}"/></svg>`:k):''}</i>`;return h+'</span>'}
-function render(){
-  const sel=S.sel,sv=sel>=0?S.cur[sel]:0;let h='';
-  for(let i=0;i<81;i++){const cls=['c'];if(S.giv[i])cls.push('g');if(S.bad.includes(i))cls.push('x');
-    if(i===sel)cls.push('on');else if(sv&&S.cur[i]===sv)cls.push('s');else if(sel>=0&&(R(i)===R(sel)||C(i)===C(sel)||B(i)===B(sel)))cls.push('p');
-    h+=`<button class="${cls.join(' ')}" data-i="${i}" aria-label="Ligne ${R(i)+1} colonne ${C(i)+1}${S.cur[i]?' : '+S.cur[i]:''}">${cell(i)}</button>`}
-  $('board').innerHTML=h;
-  const left=k=>9-S.cur.filter((v,i)=>v===k&&!S.bad.includes(i)).length;
-  $('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(k=>`<button data-k="${k}" ${left(k)<=0?'disabled':''} aria-label="${k}">${mode==='cats'?cat(k):k}<small>${Math.max(0,left(k))}</small></button>`).join('');
-  $('sTime').textContent=fmt(S.t);$('sErr').textContent=S.m;$('sHint').textContent=S.h;
-  $('tNote').setAttribute('aria-pressed',S.note);$('modeBtn').textContent=mode==='cats'?'Chiffres':'Chats';
+const catsOn=()=>S.mark.map((v,i)=>v===2?i:-1).filter(i=>i>=0);
+function render(){const N=S.N,cats=catsOn();
+  const blocked=i=>cats.some(c=>c!==i&&touches(N,S.reg,c,i));
+  let h='';
+  for(let i=0;i<N*N;i++){const r=Math.floor(i/N),c=i%N,k=S.reg[i];
+    const st=[`background:${ZONES[k]}`];
+    const bt=r===0||S.reg[i-N]!==k,bl=c===0||S.reg[i-1]!==k,bb=r===N-1||S.reg[i+N]!==k,br=c===N-1||S.reg[i+1]!==k;
+    const sh=[];if(bt&&r)sh.push('inset 0 2px 0 var(--box)');if(bb&&r<N-1)sh.push('inset 0 -2px 0 var(--box)');if(bl&&c)sh.push('inset 2px 0 0 var(--box)');if(br&&c<N-1)sh.push('inset -2px 0 0 var(--box)');if(sh.length)st.push('box-shadow:'+sh.join(','));
+    const v=S.mark[i],cls=['q'];if(S.giv.includes(i))cls.push('lock');if(S.hinted.includes(i))cls.push('hint');
+    const inner=v===2?cat():v===1?'<span class="xm">✕</span>':(blocked(i)&&store.get('assist',true)?'<span class="dot"></span>':'');
+    h+=`<button class="${cls.join(' ')}" data-i="${i}" style="${st.join(';')}" aria-label="Ligne ${r+1} colonne ${c+1}${v===2?' : chat':v===1?' : barrée':''}">${inner}</button>`}
+  const b=$('board');b.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;b.innerHTML=h;
+  $('sTime').textContent=fmt(S.t);
+  $('sHearts').innerHTML=[...Array(HEARTS)].map((_,k)=>`<svg viewBox="0 0 24 24" class="hrt${k<HEARTS-S.m?'':' off'}"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.4 2.3 4.5 6 4.5c2.2 0 3.6 1.2 4.4 2.4h3.2c.8-1.2 2.2-2.4 4.4-2.4 3.7 0 5.6 3.9 4 7.2C19.5 16.4 12 21 12 21z"/></svg>`).join('');
+  $('sHint').textContent=S.h;$('sCats').textContent=`${cats.length}/${N}`;
+  $('tAssist').setAttribute('aria-pressed',store.get('assist',true));
 }
+function snap(){S.undo.push(S.mark.slice());if(S.undo.length>300)S.undo.shift()}
+function tryCat(i){const N=S.N,r=Math.floor(i/N),c=i%N;
+  if(S.sol[r]===c){snap();S.mark[i]=2;render();save();check();return}
+  // mauvaise case : un cœur en moins, la case est barrée
+  S.m++;snap();S.mark[i]=1;try{navigator.vibrate?.(120)}catch(e){}
+  render();const el=$('board').querySelector(`[data-i="${i}"]`);if(el){el.classList.add('bad');}
+  save();
+  if(lost(S)){S.done=true;save();clearInterval(tick);setTimeout(finish,700)}
+  else toast(S.m===HEARTS-1?'Pas de chat ici… plus qu\'un cœur !':'Pas de chat ici : un cœur en moins.')}
+function check(){if(catsOn().length===S.N){S.done=true;save();clearInterval(tick);setTimeout(finish,350)}}
 
-function push(){S.undo.push({cur:S.cur.slice(),notes:S.notes.slice(),bad:S.bad.slice()});if(S.undo.length>200)S.undo.shift()}
-function put(k){const i=S.sel;if(S.done||i<0||S.giv[i])return;
-  if(S.note){if(S.cur[i])return;push();S.notes[i]^=1<<k;render();save();return}
-  if(S.cur[i]===k&&!S.bad.includes(i))return;
-  push();S.cur[i]=k;S.notes[i]=0;S.bad=S.bad.filter(x=>x!==i);
-  if(S.sol[i]!==k){S.bad.push(i);S.m++;try{navigator.vibrate?.(60)}catch(e){}}
-  else{for(let j=0;j<81;j++)if(R(j)===R(i)||C(j)===C(i)||B(j)===B(i))S.notes[j]&=~(1<<k)}
-  render();save();check()}
-function erase(){const i=S.sel;if(i<0||S.giv[i]||S.done)return;if(!S.cur[i]&&!S.notes[i])return;
-  if(S.cur[i]&&!S.bad.includes(i))return; // bonnes réponses verrouillées
-  push();S.cur[i]=0;S.notes[i]=0;S.bad=S.bad.filter(x=>x!==i);render();save()}
-function hint(){if(S.done)return;let i=S.sel;if(i<0||S.giv[i]||(S.cur[i]===S.sol[i]))i=S.cur.findIndex((v,j)=>v!==S.sol[j]);if(i<0)return;
-  push();S.cur[i]=S.sol[i];S.notes[i]=0;S.bad=S.bad.filter(x=>x!==i);S.h++;S.sel=i;render();save();check()}
-function check(){if(S.cur.every((v,i)=>v===S.sol[i])){S.done=true;save();clearInterval(tick);finish()}}
+// toucher : vide → ✕ → chat ; glisser depuis une case vide pose des ✕ ; glisser depuis un ✕ les efface
+let drag=null;
+const cellAt=(x,y)=>{const el=document.elementFromPoint(x,y);const b=el&&el.closest&&el.closest('.q');return b&&$('board').contains(b)?+b.dataset.i:-1};
+$('board').addEventListener('pointerdown',e=>{if(!S||S.done)return;const i=cellAt(e.clientX,e.clientY);if(i<0||S.giv.includes(i))return;e.preventDefault();
+  const v=S.mark[i];
+  if(v===0){snap();S.mark[i]=1;drag={mode:'x',start:i,moved:false};render();save()}
+  else if(v===1)drag={mode:'clear',start:i,moved:false};
+  else{snap();S.mark[i]=0;drag=null;render();save()}});
+$('board').addEventListener('pointermove',e=>{if(!drag)return;const i=cellAt(e.clientX,e.clientY);if(i<0||S.giv.includes(i))return;
+  if(i!==drag.start&&!drag.moved){drag.moved=true;if(drag.mode==='clear'){snap();S.mark[drag.start]=0}}
+  if(!drag.moved)return;
+  if(drag.mode==='x'&&S.mark[i]===0){S.mark[i]=1;render()}else if(drag.mode==='clear'&&S.mark[i]===1){S.mark[i]=0;render()}});
+const endDrag=()=>{if(!drag)return;const d=drag;drag=null;if(d.mode==='clear'&&!d.moved)tryCat(d.start);else{render();save()}};
+addEventListener('pointerup',endDrag);addEventListener('pointercancel',()=>{drag=null});
+$('board').addEventListener('keydown',e=>{const b=e.target.closest('.q');if(!b||(e.key!=='Enter'&&e.key!==' '))return;e.preventDefault();const i=+b.dataset.i;if(S.giv.includes(i)||S.done)return;
+  const v=S.mark[i];if(v===0){snap();S.mark[i]=1;render();save()}else if(v===1)tryCat(i);else{snap();S.mark[i]=0;render();save()}
+  $('board').querySelector(`[data-i="${i}"]`)?.focus()});
 
-$('board').addEventListener('click',e=>{const b=e.target.closest('.c');if(!b)return;S.sel=+b.dataset.i;render()});
-$('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b)put(+b.dataset.k)});
-$('tUndo').onclick=()=>{const u=S.undo.pop();if(!u)return;Object.assign(S,u);render();save()};
-$('tErase').onclick=erase;
-$('tNote').onclick=()=>{S.note=!S.note;render()};
-$('tHint').onclick=hint;
-$('modeBtn').onclick=()=>{mode=mode==='cats'?'digits':'cats';store.set('mode',mode);render()};
+$('tUndo').onclick=()=>{if(S.done)return;const u=S.undo.pop();if(!u)return;S.mark=u;render();save()};
+$('tRestart').onclick=()=>{if(S.done)return;snap();S.mark=S.mark.map((v,i)=>S.giv.includes(i)||S.hinted.includes(i)?2:0);render();save()};
+$('tHint').onclick=()=>{if(S.done)return;const N=S.N;const rows=[...Array(N).keys()].filter(r=>S.mark[r*N+S.sol[r]]!==2);if(!rows.length)return;
+  // indice : la case forcée la plus « évidente » d'abord (zone avec le moins de place)
+  const cats=catsOn();const free=i=>S.mark[i]!==1&&!cats.some(c=>touches(N,S.reg,c,i));
+  rows.sort((a,b)=>{const ka=S.reg[a*N+S.sol[a]],kb=S.reg[b*N+S.sol[b]];const ca=S.reg.filter((k,i)=>k===ka&&free(i)).length,cb=S.reg.filter((k,i)=>k===kb&&free(i)).length;return ca-cb});
+  const i=rows[0]*N+S.sol[rows[0]];snap();S.mark[i]=2;S.h++;S.hinted.push(i);render();save();check()};
+$('tAssist').onclick=()=>{store.set('assist',!store.get('assist',true));render()};
 $('back').onclick=()=>{save();goHome()};
-addEventListener('keydown',e=>{if(!S||!visible('game'))return;
-  if(/^[1-9]$/.test(e.key))put(+e.key);else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0')erase();
-  else if(e.key==='n')$('tNote').click();
-  else{const d={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();S.sel=(Math.max(S.sel,0)+d+81)%81;render()}}});
 
 /* ---------- duels ---------- */
 const nm=id=>id===uid?'Toi':(names[id]||'Ton amie');
@@ -131,7 +180,8 @@ const verdict=x=>{const a=score(x.mine),b=score(x.opp);return a<b?'w':a>b?'l':'e
 const when=t=>{if(!t)return'';const d=new Date(t);return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
 
 function renderHome(){
-  const sg=games().solo;$('resumeCard').hidden=!sg;if(sg)$('resumeTxt').textContent=`${NAMES_D[sg.d]} · ${fmt(sg.t)}`;
+  const sg=games().solo;$('resumeCard').hidden=!sg;if(sg)$('resumeTxt').textContent=`${NAMES_D[sg.d]} · ${fmt(sg.t)} · ${sg.m} erreur${sg.m>1?'s':''}`;
+  const db_=store.get('dailyBest',{})[today()];$('dailyTxt').textContent=db_?`Réussie aujourd'hui en ${fs(db_)}. Une nouvelle grille arrive demain.`:'Une grille Moyenne différente chaque jour.';
   $('newDuel').hidden=!me;$('duelHelp').textContent=me?'Tu joues une grille, ton amie reçoit une notification et joue exactement la même.':'Rejoins un salon pour jouer en duel.';
   $('roomCard').hidden=!me;
   if(!me)return;
@@ -142,15 +192,15 @@ function renderHome(){
   $('todoCard').hidden=!todo.length;
   $('todo').innerHTML=todo.map(x=>{const cur=g[x.id];
     const t=x.opp?`Défi de ${esc(nm(x.oid))}${seen['c:'+x.id]?'':'<span class="new">nouveau</span>'}`:'Ton défi, pas fini';
-    const sub=x.opp?`${NAMES_D[x.d]} · score à battre ${fmt(score(x.opp))}`:`${NAMES_D[x.d]} · ${cur?fmt(cur.t)+' de jeu':'à commencer'}`;
+    const sub=x.opp?`${NAMES_D[x.d]} · score à battre ${fs(x.opp)}`:`${NAMES_D[x.d]} · ${cur?fmt(cur.t)+' de jeu':'à commencer'}`;
     return `<button class="it" data-play="${esc(x.id)}"><span><b>${t}</b><small>${sub}</small></span><em>${cur?'Reprendre':'Jouer'}</em></button>`}).join('');
   $('waitCard').hidden=!wait.length;
-  $('wait').innerHTML=wait.map(x=>`<button class="it e" data-see="${esc(x.id)}"><span><b>${x.oid?esc(nm(x.oid))+' doit jouer':'Ton amie doit jouer'}</b><small>${NAMES_D[x.d]} · ton score ${fmt(score(x.mine))} · ${when(x.at)}</small></span><em>Attente</em></button>`).join('');
+  $('wait').innerHTML=wait.map(x=>`<button class="it e" data-see="${esc(x.id)}"><span><b>${x.oid?esc(nm(x.oid))+' doit jouer':'Ton amie doit jouer'}</b><small>${NAMES_D[x.d]} · ton score ${fs(x.mine)} · ${when(x.at)}</small></span><em>Attente</em></button>`).join('');
   $('doneCard').hidden=!done.length;
   const w=done.filter(x=>verdict(x)==='w').length,l=done.filter(x=>verdict(x)==='l').length;
   $('tally').innerHTML=done.length?`<div class="score"><div><b>${w}</b><span>Toi</span></div><div>–</div><div><b>${l}</b><span>${esc(nm(done[0].oid))}</span></div></div>`:'';
   $('done').innerHTML=done.slice(0,12).map(x=>{const v=verdict(x);const nw=seen['r:'+x.id]?'':'<span class="new">nouveau</span>';
-    return `<button class="it ${v}" data-see="${esc(x.id)}"><span><b>${v==='w'?'Gagné':v==='l'?'Perdu':'Égalité'} contre ${esc(nm(x.oid))}${nw}</b><small>${NAMES_D[x.d]} · ${fmt(score(x.mine))} contre ${fmt(score(x.opp))}</small></span><em>${v==='w'?'V':v==='l'?'D':'N'}</em></button>`}).join('');
+    return `<button class="it ${v}" data-see="${esc(x.id)}"><span><b>${v==='w'?'Gagné':v==='l'?'Perdu':'Égalité'} contre ${esc(nm(x.oid))}${nw}</b><small>${NAMES_D[x.d]} · ${fs(x.mine)} contre ${fs(x.opp)}</small></span><em>${v==='w'?'V':v==='l'?'D':'N'}</em></button>`}).join('');
 }
 for(const id of['todo','wait','done'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.play)play(b.dataset.play);else if(b.dataset.see)showResult(b.dataset.see)});
@@ -172,27 +222,32 @@ async function flush(){if(!me)return;const p=store.get('pending',[]);if(!p.lengt
 
 async function finish(){
   const mine={t:S.t,m:S.m,h:S.h};
-  if(!S.duelId){endId=null;$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',mine]]);$('eTxt').textContent=`Ton score : ${fmt(score(mine))} (${detail(mine)}).`;$('again').textContent='Nouvelle partie';show('end');return}
+  if(!S.duelId){endId=null;$('eTitle').textContent=lost(mine)?'Plus de cœurs…':'Grille terminée !';$('eBars').innerHTML=lost(mine)?'':bars([['Toi',mine]]);
+    $('eTxt').textContent=lost(mine)?'Trois chats mal placés : la grille est perdue. Retente ta chance !':`Ton score : ${fs(mine)} (${detail(mine)}).`;
+    if(S.daily&&!lost(mine)){const b=store.get('dailyBest',{});if(!b[S.daily]||score(mine)<score(b[S.daily]))b[S.daily]=mine;store.set('dailyBest',b)}
+    $('again').textContent='Nouvelle partie';show('end');return}
   const r={duel:S.duelId,u:uid,t:mine.t,m:mine.m,h:mine.h,at:Date.now()};
   results.set(S.duelId+'_'+uid,r);markSeen('r:'+S.duelId);
   showResult(S.duelId);
   if(!await sendResult(r)){store.set('pending',[...store.get('pending',[]),r]);toast("Résultat gardé sur ce téléphone, il partira dès que le réseau revient.")}
   else refresh()
 }
-function bars(rows){const mx=Math.max(1,...rows.map(r=>score(r[1])));
-  return rows.map(([n,x],i)=>`<div class="bar${i?' o':''}"><span>${esc(n)}</span><div><i style="width:${Math.max(6,score(x)/mx*100)}%"></i></div><b>${fmt(score(x))}</b></div>`).join('')}
+function bars(rows){const mx=Math.max(1,...rows.map(r=>lost(r[1])?0:score(r[1])));
+  return rows.map(([n,x],i)=>`<div class="bar${i?' o':''}"><span>${esc(n)}</span><div><i style="width:${lost(x)?100:Math.max(6,score(x)/mx*100)}%"></i></div><b>${fs(x)}</b></div>`).join('')}
 function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen('r:'+id);
   if(x.opp){const v=verdict(x);$('eTitle').textContent=v==='w'?'Victoire !':v==='l'?`${nm(x.oid)} gagne`:'Égalité parfaite';
     $('eBars').innerHTML=bars([['Toi',x.mine],[nm(x.oid),x.opp]]);
     $('eTxt').textContent=`Toi : ${detail(x.mine)}. ${nm(x.oid)} : ${detail(x.opp)}.`}
   else{$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',x.mine]]);
-    $('eTxt').textContent=`Ton score : ${fmt(score(x.mine))} (${detail(x.mine)}). ${x.oid?nm(x.oid):'Ton amie'} reçoit le défi, et tu verras son résultat ici dès qu'elle aura fini.`}
+    $('eTxt').textContent=`Ton score : ${fs(x.mine)} (${detail(x.mine)}). ${x.oid?nm(x.oid):'Ton amie'} reçoit le défi, et tu verras son résultat ici dès qu'elle aura fini.`}
   $('again').textContent=x.opp?'Revanche':'Nouveau défi';show('end')}
 $('again').onclick=()=>{if(endId&&me)newDuel();else start(newSeed(),diff,null)};
 $('home2').onclick=goHome;
 $('newDuel').onclick=newDuel;
 $('newSolo').onclick=$('jSolo').onclick=()=>start(newSeed(),diff,null);
 $('resume').onclick=()=>{const g=games().solo;if(g){S=g;openGame()}};
+function today(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
+$('daily').onclick=()=>{const t=today();const g=games().daily;if(g&&g.daily===t){S=g;openGame()}else start(t*7+13,1,null,t)};
 
 /* ---------- in-app alerts ---------- */
 function markSeen(k){const s=store.get('seen',{});if(!s[k]){s[k]=Date.now();store.set('seen',s)}}
