@@ -118,3 +118,6 @@ button[disabled]{opacity:.45;cursor:default}
 .pri{box-shadow:0 4px 0 rgba(170,80,20,.35)}
 .pri:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(170,80,20,.35)}
 @media(prefers-reduced-motion:no-preference){.q.newcat svg{animation:popcat .28s cubic-bezier(.3,1.6,.5,1)}@keyframes popcat{from{transform:scale(.3);opacity:0}}}
+
+.rh{font:800 20px/1.2 "Baloo 2",sans-serif;margin:14px 0 4px}
+.score-rules{list-style:none;padding-left:0}.score-rules li{padding-left:0}
