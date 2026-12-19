@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='15';
+const VERSION='16';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -11,9 +11,44 @@ const SIZES=[6,8,9];
 const ZONES=['#ef9f3e','#c56aa8','#8fcb6b','#5a6c9e','#5cbfea','#45a99f','#e8716d','#efcd62','#8b68c0'];
 const store={get(k,d){try{const v=localStorage.getItem('miaou.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('miaou.'+k,JSON.stringify(v))}catch(e){}}};
 
-function cat(c){c=c||'#ff8a3d';const eye='#2b1a12';
-return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 16 L8 3 L17 10 Z M34 16 L32 3 L23 10 Z" fill="${c}" stroke="${eye}" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 13 L9.5 7 L14 10.5 Z M31 13 L30.5 7 L26 10.5Z" fill="#fff" opacity=".45"/><ellipse cx="20" cy="22" rx="15" ry="13" fill="${c}" stroke="${eye}" stroke-width="1.2"/><ellipse cx="14" cy="21" rx="2.6" ry="3.2" fill="#fff"/><ellipse cx="26" cy="21" rx="2.6" ry="3.2" fill="#fff"/><circle cx="14.4" cy="21.6" r="1.6" fill="${eye}"/><circle cx="26.4" cy="21.6" r="1.6" fill="${eye}"/><path d="M18.5 26 h3 l-1.5 1.8z" fill="#ff8fa3"/><path d="M20 27.8 q-2 2.4 -4 .8 M20 27.8 q2 2.4 4 .8" stroke="${eye}" stroke-width=".9" fill="none" stroke-linecap="round"/><path d="M4 24 h7 M4 27 l7 -1 M36 24 h-7 M36 27 l-7 -1" stroke="#fff" stroke-width=".7" opacity=".8"/></svg>`}
-for(const el of document.querySelectorAll('.heroCat'))el.innerHTML=cat('#ef9f3e').replace('<svg','<svg width="84" height="84"');
+// neuf chatons, un par couleur de zone (pelage choisi pour ressortir sur la case)
+const KITTENS=[
+  {fur:'#ffffff',ear:'#ffb3c1',eyes:'big',iris:'#d9973f',patch:'tux'},      // zone orange : noir et blanc
+  {fur:'#fff1dc',ear:'#ffb3c1',eyes:'happy',iris:'#3a2a20'},                // zone magenta : crème, yeux rieurs
+  {fur:'#f6a24a',ear:'#ffb3c1',eyes:'big',iris:'#3a2a20',stripes:'#d97a25'},// zone verte : roux tigré
+  {fur:'#ffffff',ear:'#ffc2cf',eyes:'big',iris:'#3f86d8',fluffy:true},       // zone ardoise : angora aux yeux bleus
+  {fur:'#a7a9b4',ear:'#ffb3c1',eyes:'big',iris:'#3a2a20',stripes:'#7d8090'},// zone ciel : gris tigré
+  {fur:'#ffffff',ear:'#ffb3c1',eyes:'big',iris:'#3a2a20',patch:'calico'},    // zone turquoise : tricolore
+  {fur:'#3b3236',ear:'#c98b9a',eyes:'big',iris:'#9be15d',dark:true},         // zone corail : noir aux yeux verts
+  {fur:'#fbefdc',ear:'#7a5a4a',eyes:'big',iris:'#4a8ee0',patch:'siamese'},   // zone jaune : siamois
+  {fur:'#f4f0f6',ear:'#ffb3c1',eyes:'wink',iris:'#3a2a20',bow:'#ff6f9a'},     // zone violette : blanc avec un nœud
+];
+function kitten(k){const K=KITTENS[((k%9)+9)%9];const line='#3a2420',blush='#ff8fa8';
+  const P=[];
+  // oreilles
+  P.push(`<path d="M7.5 17 Q6 6 9.5 4.5 Q13 5 17 11 Z M32.5 17 Q34 6 30.5 4.5 Q27 5 23 11 Z" fill="${K.fur}" stroke="${line}" stroke-width="1.3" stroke-linejoin="round"/>`);
+  P.push(`<path d="M9.4 14 Q8.6 8 10.2 7 Q12.2 7.6 14.4 11 Z M30.6 14 Q31.4 8 29.8 7 Q27.8 7.6 25.6 11 Z" fill="${K.ear}"/>`);
+  if(K.patch==='siamese')P.push(`<path d="M7.5 17 Q6 6 9.5 4.5 Q13 5 17 11 Z M32.5 17 Q34 6 30.5 4.5 Q27 5 23 11 Z" fill="#7a5a4a" opacity=".9"/>`);
+  // tête
+  P.push(`<ellipse cx="20" cy="23.5" rx="15.5" ry="13" fill="${K.fur}" stroke="${line}" stroke-width="1.3"/>`);
+  if(K.fluffy)P.push(`<path d="M5.2 26 l-2.2 1.2 2.6.8 M5.6 29.5 l-1.8 1.8 2.6 0 M34.8 26 l2.2 1.2 -2.6.8 M34.4 29.5 l1.8 1.8 -2.6 0" stroke="${line}" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
+  // motifs
+  if(K.patch==='tux')P.push(`<ellipse cx="13.2" cy="22.2" rx="6.2" ry="5.8" fill="#3b3236"/><path d="M7.5 17 Q6 6 9.5 4.5 Q13 5 17 11 Q12 12 7.5 17 Z" fill="#3b3236" stroke="${line}" stroke-width="1.3" stroke-linejoin="round"/>`);
+  if(K.patch==='calico')P.push(`<path d="M6.5 20 Q9 12.5 17 11.2 Q16 18 9 22 Z" fill="#f29a3f"/><path d="M33.5 21 Q31 12.8 24 11.4 Q24.5 17 31.5 24 Z" fill="#3b3236"/>`);
+  if(K.patch==='siamese')P.push(`<ellipse cx="20" cy="27.5" rx="7.5" ry="6" fill="#7a5a4a" opacity=".85"/>`);
+  if(K.stripes)P.push(`<path d="M20 11.2 v4 M16.5 11.8 l.8 3.4 M23.5 11.8 l-.8 3.4 M6.8 21.6 h3 M6.6 24.6 h2.8 M33.2 21.6 h-3 M33.4 24.6 h-2.8" stroke="${K.stripes}" stroke-width="1.6" stroke-linecap="round"/>`);
+  // yeux
+  const eye=(x,kind)=>kind==='happy'||kind==='closed'?`<path d="M${x-3} ${23.5} q3 -3.2 6 0" stroke="${K.dark?'#fff':line}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`
+    :`<ellipse cx="${x}" cy="23" rx="3.3" ry="3.7" fill="${K.iris}"/><circle cx="${x}" cy="23.4" r="1.7" fill="#1d1414"/><circle cx="${x+1.1}" cy="21.7" r="1.25" fill="#fff"/><circle cx="${x-1}" cy="24.6" r=".55" fill="#fff"/>`;
+  P.push(eye(13.5,K.eyes==='happy'?'happy':'big'));
+  P.push(eye(26.5,K.eyes==='happy'||K.eyes==='wink'?'happy':'big'));
+  // joues, nez, bouche
+  P.push(`<ellipse cx="9.6" cy="28" rx="2.6" ry="1.6" fill="${blush}" opacity=".55"/><ellipse cx="30.4" cy="28" rx="2.6" ry="1.6" fill="${blush}" opacity=".55"/>`);
+  P.push(`<path d="M18.7 26.6 h2.6 l-1.3 1.5 z" fill="#ff7f97" stroke="#ff7f97" stroke-width=".6" stroke-linejoin="round"/>`);
+  P.push(`<path d="M20 28.1 q-.4 1.9 -2.3 1.6 M20 28.1 q.4 1.9 2.3 1.6" stroke="${K.dark?'#fff':line}" stroke-width="1" fill="none" stroke-linecap="round"/>`);
+  if(K.bow)P.push(`<g transform="translate(29 10.5) rotate(18)"><path d="M0 0 L-5 -3.2 L-5 3.2 Z M0 0 L5 -3.2 L5 3.2 Z" fill="${K.bow}" stroke="${line}" stroke-width=".9" stroke-linejoin="round"/><circle r="1.5" fill="${K.bow}" stroke="${line}" stroke-width=".9"/></g>`);
+  return `<svg viewBox="0 0 40 40" aria-hidden="true">${P.join('')}</svg>`}
+for(const el of document.querySelectorAll('.heroCat'))el.innerHTML=kitten(2).replace('<svg','<svg width="84" height="84"');
 
 /* ---------- générateur de grilles (déterministe : même graine = même grille sur les deux téléphones) ---------- */
 function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
@@ -122,7 +157,7 @@ function render(){const N=S.N,cats=catsOn();
   for(let i=0;i<N*N;i++){const r=Math.floor(i/N),c=i%N,k=S.reg[i];
     const st=[`background:${ZONES[k]}`];
         const v=S.mark[i],cls=['q'];if(S.giv.includes(i))cls.push('lock');if(S.hinted.includes(i))cls.push('hint');if(i===justPlaced)cls.push('newcat');
-    const inner=v===2?cat('#fff4e6'):v===1?'<svg class="xm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5"/></svg>':(blocked(i)&&store.get('assist2',false)?'<span class="dot"></span>':'');
+    const inner=v===2?kitten(S.reg[i]):v===1?'<svg class="xm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5"/></svg>':(blocked(i)&&store.get('assist2',false)?'<span class="dot"></span>':'');
     h+=`<button class="${cls.join(' ')}" data-i="${i}" style="${st.join(';')}" aria-label="Ligne ${r+1} colonne ${c+1}${v===2?' : chat':v===1?' : barrée':''}">${inner}</button>`}
   const b=$('board');b.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;b.innerHTML=h;justPlaced=-1;
   $('sTime').textContent=fmt(S.t);
