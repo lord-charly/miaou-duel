@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='19';
+const VERSION='20';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -397,7 +397,14 @@ $('jName').addEventListener('keydown',e=>{if(e.key==='Enter')$('jGo').click()});
 
 const inviteUrl=(room,friend)=>location.origin+location.pathname+'?salon='+encodeURIComponent(room)+(friend?'&ami='+encodeURIComponent(friend.slice(0,16)):'');
 async function share(room,friend,okEl){const url=inviteUrl(room,friend);
-  const txt=`${friend?friend+', viens':'Viens'} jouer à Miaou Duel avec moi ! Touche le lien, écris ton prénom et tu arrives direct dans notre duel :`;
+  const txt=`${friend?friend+', viens':'Viens'} jouer à Miaou Duel avec moi !
+
+Pour l'installer comme une appli sur ton iPhone :
+1. Ouvre le lien ci-dessous dans Safari.
+2. Touche le bouton Partager (le carré avec une flèche vers le haut), puis « Sur l'écran d'accueil », puis « Ajouter ».
+3. Ouvre Miaou Duel depuis sa nouvelle icône et écris ton prénom : tu arrives direct dans notre duel.
+
+Pense à toucher « Activer les notifications » pour savoir quand je te défie.`;
   try{if(navigator.share){await navigator.share({text:txt,url});return}await navigator.clipboard.writeText(txt+'\n'+url);toast('Lien copié ! Colle-le dans Messages.')}
   catch(e){if(e&&e.name==='AbortError')return;if(okEl)$(okEl).textContent='Lien : '+url}}
 $('invite2').onclick=async()=>{if(!profile||!ONLINE)return;const b=$('invite2');b.disabled=true;$('invite2Ok').textContent='';
