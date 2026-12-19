@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='22';
+const VERSION='23';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -264,7 +264,7 @@ function renderHome(){
   const top=[0,1,2].map(d=>Math.min(...rowsB.map(e=>e.b[d]?score(e.b[d]):Infinity)));
   $('best').innerHTML=rowsB.sort((a,b)=>(b.name==='Toi')-(a.name==='Toi')||a.name.localeCompare(b.name)).map(e=>`<tr${e.name==='Toi'?' class="me"':''}><td>${esc(e.name)}</td>${[0,1,2].map(d=>`<td${e.b[d]&&score(e.b[d])===top[d]?' class="win"':''}>${e.b[d]?fs(e.b[d]):'—'}</td>`).join('')}</tr>`).join('');
   $('doneCard').hidden=!done.length;
-  $('done').innerHTML=done.slice(0,12).map(x=>{const v=verdict(x);const nw=seen['r:'+x.id]?'':'<span class="new">nouveau</span>';
+  $('done').innerHTML=done.slice(0,5).map(x=>{const v=verdict(x);const nw=seen['r:'+x.id]?'':'<span class="new">nouveau</span>';
     return `<button class="it ${v}" data-see="${esc(x.id)}"><span><b>${v==='w'?'Gagné':v==='l'?'Perdu':'Égalité'} contre ${esc(nm(x.oid))}${nw}</b><small>${NAMES_D[x.d]} · ${fs(x.mine)} contre ${fs(x.opp)}</small></span><em>${v==='w'?'V':v==='l'?'D':'N'}</em></button>`}).join('');
 }
 for(const id of['todo','wait','done'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
