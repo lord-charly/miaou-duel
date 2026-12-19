@@ -194,7 +194,7 @@ function renderHome(){
   if(!me)return;
   $('hello').textContent=names[uid]?`Coucou ${names[uid]} !`:'Puzzle de chats, en duel à distance';
   $('roomCode').textContent=me.room;renderPush();
-  $('inviteHome').hidden=!(loaded&&Object.keys(names).length<2);
+  $('inviteHome').hidden=!(loaded&&Object.keys(names).length<2);if(!$('friendName').value)$('friendName').value=store.get('friendName','');
   const L=all(),seen=store.get('seen',{}),g=games();
   const todo=L.filter(x=>!x.mine&&(x.opp||x.by===uid)),wait=L.filter(x=>x.mine&&!x.opp),done=L.filter(x=>x.mine&&x.opp);
   $('todoCard').hidden=!todo.length;
@@ -329,13 +329,15 @@ $('jName').addEventListener('keydown',e=>{if(e.key==='Enter')$('jGo').click()});
 $('jJoin').onclick=()=>loadInvite($('jRoom').value);
 $('jOwn').onclick=e=>{e.preventDefault();invite=null;jErr('');history.replaceState(null,'',location.pathname);renderJoin()};
 
-const inviteUrl=()=>location.origin+location.pathname+'?salon='+encodeURIComponent(me.room);
-async function sendInvite(okEl){const url=inviteUrl();
-  const txt=`Viens jouer à Miaou Duel avec moi ! Ouvre ce lien dans Safari, ajoute le jeu à ton écran d'accueil (Partager → Sur l'écran d'accueil), puis écris ton prénom :`;
+function inviteUrl(friend){let u=location.origin+location.pathname+'?salon='+encodeURIComponent(me.room);if(friend)u+='&ami='+encodeURIComponent(friend.slice(0,16));return u}
+async function sendInvite(okEl,friend){const url=inviteUrl(friend);
+  const txt=`${friend?friend+', viens':'Viens'} jouer à Miaou Duel avec moi ! Touche le lien, tu arrives direct dans notre partie :`;
   try{if(navigator.share){await navigator.share({text:txt,url});return}await navigator.clipboard.writeText(txt+'\n'+url);$(okEl).textContent='Lien copié ! Colle-le dans Messages.'}
   catch(e){if(e&&e.name==='AbortError')return;$(okEl).textContent='Lien : '+url}}
-$('invite').onclick=()=>sendInvite('inviteOk');
-$('invite2').onclick=()=>sendInvite('invite2Ok');
+const otherName=()=>Object.entries(names).find(([id])=>id!==uid)?.[1]||'';
+$('invite').onclick=()=>sendInvite('inviteOk',otherName());
+$('invite2').onclick=()=>{const f=$('friendName').value.trim();store.set('friendName',f);sendInvite('invite2Ok',f)};
+$('friendName').addEventListener('keydown',e=>{if(e.key==='Enter')$('invite2').click()});
 $('leave').onclick=()=>show('confirm');
 $('cNo').onclick=()=>show('home');
 $('cYes').onclick=()=>{store.set('me',null);me=null;uid=null;duels=new Map();results=new Map();names={};show('join')};
@@ -345,7 +347,7 @@ const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notificati
 function b64u(s){const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
 function renderPush(){const box=$('pushBox'),t=$('pushTxt'),b=$('pushBtn'),st=$('pushState');let msg='',show=false,btn=false;
   if(!CFG.vapidPublicKey){msg='';}
-  else if(isIOS&&!standalone){msg="Pour être prévenue quand ton amie joue, installe le jeu : Partager → Sur l'écran d'accueil, puis ouvre-le depuis l'icône.";show=true}
+  else if(isIOS&&!standalone){msg="Pour être prévenue quand ton amie joue, installe le jeu : touche Partager en bas de Safari, puis « Sur l'écran d'accueil », puis ouvre Miaou Duel depuis l'icône. Tu retrouveras directement ta partie.";show=true}
   else if(!canPush)msg="Ce navigateur ne sait pas recevoir de notifications. Le jeu te préviendra à l'ouverture.";
   else if(Notification.permission==='denied'){msg="Les notifications sont bloquées. Réactive-les dans Réglages → Notifications → Miaou Duel.";show=true}
   else if(Notification.permission==='granted'&&store.get('pushOk',false))msg='Notifications activées : tu es prévenue quand ton amie joue.';
@@ -367,6 +369,7 @@ navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data==='refresh')
 {const q=new URLSearchParams(location.search);const d=q.get('duel');
  const g=games();
  goHome();
- const sal=q.get('salon');if(!me&&sal&&ONLINE){$('jRoom').value=normRoom(sal);loadInvite(sal)}
+ const sal=q.get('salon'),ami=(q.get('ami')||'').trim().slice(0,16);
+ if(!me&&sal&&ONLINE){$('jRoom').value=normRoom(sal);loadInvite(sal).then(()=>{if(invite&&ami){$('jName').value=ami;$('jGo').click()}})}
  if(me){refresh().then(()=>{if(d&&info(d))play(d)});flush()}}
 }

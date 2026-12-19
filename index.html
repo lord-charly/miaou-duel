@@ -68,8 +68,10 @@
   <div class="card" id="netCard" hidden><p class="mute" id="net"></p></div>
   <div class="card" id="inviteHome" hidden>
     <h2>Invite ton amie</h2>
-    <p class="mute">Envoie-lui le lien : elle n'aura qu'à l'ouvrir et écrire son prénom.</p>
-    <div class="row"><button class="pri" id="invite2">Envoyer l'invitation</button></div>
+    <p class="mute">Écris son prénom et envoie-lui le lien : en l'ouvrant, elle entre directement dans ta partie, sans rien taper.</p>
+    <label for="friendName">Prénom de ton amie</label>
+    <input id="friendName" maxlength="16" placeholder="Par ex. Léa" autocomplete="off" enterkeyhint="send">
+    <div class="row" style="margin-top:12px"><button class="pri" id="invite2">Envoyer l'invitation</button></div>
     <p class="mute small" id="invite2Ok"></p>
   </div>
   <div class="card" id="pushBox" hidden>
