@@ -128,3 +128,9 @@ revoke all on function mdk_check(text, uuid) from public, anon, authenticated;
 grant execute on function mdk_room(text), mdk_join(text, text, uuid), mdk_state(text, uuid),
   mdk_new_duel(text, uuid, bigint, int), mdk_result(text, uuid, uuid, int, int, int),
   mdk_subscribe(text, uuid, jsonb) to anon, authenticated;
+
+-- La fonction « notify » (rôle service_role) lit les joueuses, duels et résultats,
+-- et supprime les abonnements expirés. Les projets récents ne lui donnent pas ces droits d'office.
+grant usage on schema public to service_role;
+grant select on mdk_players, mdk_duels, mdk_results to service_role;
+grant select, delete on mdk_subs to service_role;
