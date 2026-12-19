@@ -1,6 +1,11 @@
 /* Miaou Duel */
 {
-const $=id=>document.getElementById(id);
+const VERSION='10';
+// si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
+(()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
+  if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
+// un élément absent (page plus ancienne) ne doit jamais bloquer le jeu
+const $=id=>document.getElementById(id)||document.createElement('div');
 const NAMES_D=['Facile','Moyen','Difficile'];
 const SIZES=[6,8,9];
 const ZONES=['#ef9f3e','#c56aa8','#8fcb6b','#5a6c9e','#5cbfea','#45a99f','#e8716d','#efcd62','#8b68c0'];
@@ -368,7 +373,7 @@ navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data==='refresh')
 /* ---------- boot ---------- */
 {const q=new URLSearchParams(location.search);const d=q.get('duel');
  const g=games();
- goHome();
+ try{goHome()}catch(e){for(const x of document.querySelectorAll('main>section'))x.classList.add('hidden');(document.getElementById(me?'home':'join')||document.querySelector('main>section'))?.classList.remove('hidden')}
  const sal=q.get('salon'),ami=(q.get('ami')||'').trim().slice(0,16);
  if(!me&&sal&&ONLINE){$('jRoom').value=normRoom(sal);loadInvite(sal).then(()=>{if(invite&&ami){$('jName').value=ami;$('jGo').click()}})}
  if(me){refresh().then(()=>{if(d&&info(d))play(d)});flush()}}
