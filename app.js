@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='24';
+const VERSION='25';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -252,8 +252,7 @@ function renderHome(){
     const t=x.opp?`Défi de ${esc(nm(x.oid))}${seen['c:'+x.id]?'':'<span class="new">nouveau</span>'}`:`Ton défi contre ${esc(nm(x.oid))}, pas fini`;
     const sub=x.opp?`${NAMES_D[x.d]} · score à battre ${fs(x.opp)}`:`${NAMES_D[x.d]} · ${cur?fmt(cur.t)+' de jeu':'à commencer'}`;
     return `<button class="it" data-play="${esc(x.id)}"><span><b>${t}</b><small>${sub}</small></span><em>${cur?'Reprendre':'Jouer'}</em></button>`}).join('');
-  $('waitCard').hidden=!wait.length;
-  $('wait').innerHTML=wait.map(x=>`<button class="it e" data-see="${esc(x.id)}"><span><b>${esc(nm(x.oid))} doit jouer</b><small>${NAMES_D[x.d]} · ton score ${fs(x.mine)} · ${when(x.at)}</small></span><em>Attente</em></button>`).join('');
+  $('wait').innerHTML=wait.map(x=>`<button class="it e" data-see="${esc(x.id)}"><span><b>${esc(nm(x.oid))} doit jouer</b><small>${NAMES_D[x.d]} · ton score ${fs(x.mine)} · ${when(x.at)}</small></span><em>Attente</em></button>`).join('')||'<p class="mute">Aucune partie en attente. Quand tu as joué un défi, il reste ici jusqu\'à ce que ton adversaire le joue.</p>';
   // meilleurs scores par niveau : toi et chacun de tes adversaires (sur vos duels)
   const B=new Map([['me',{name:'Toi',b:[null,null,null],n:0}]]);
   const add=(k,name,d,r)=>{if(!B.has(k))B.set(k,{name,b:[null,null,null],n:0});const e=B.get(k);e.n++;if(!e.b[d]||score(r)<score(e.b[d]))e.b[d]=r};
