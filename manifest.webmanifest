@@ -1,0 +1,16 @@
+{
+  "name": "Miaou Duel",
+  "short_name": "Miaou Duel",
+  "description": "Sudoku des chats, en duel à distance.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ff8a5c",
+  "theme_color": "#ff8a5c",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

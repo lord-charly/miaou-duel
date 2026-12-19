@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Miaou Duel</title>
+<meta name="description" content="Sudoku des chats, en duel à distance avec une amie.">
+<meta name="theme-color" content="#ff8a5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Miaou Duel">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<!-- JOIN -->
+<section id="join" class="hidden">
+  <div class="hero"><span class="heroCat"></span><div><h1>Miaou Duel</h1><p class="tag">Sudoku des chats, en duel à distance</p></div></div>
+  <div class="card" id="installCard" hidden>
+    <h2>D'abord, installe le jeu</h2>
+    <p>Dans Safari, touche le bouton <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>. Ouvre ensuite Miaou Duel depuis sa nouvelle icône et reviens ici : c'est là que les notifications marchent.</p>
+    <p class="mute small">Le jeu installé ne voit pas ce que tu fais dans Safari, donc rejoins le salon depuis l'icône.</p>
+  </div>
+  <div class="card">
+    <h2>Votre salon</h2>
+    <p class="mute">Un salon, c'est votre tableau de duels à vous deux. L'une le crée, l'autre le rejoint avec son code.</p>
+    <label for="jName">Ton prénom</label>
+    <input id="jName" maxlength="16" placeholder="Par ex. Camille" autocomplete="given-name">
+    <div class="row" style="margin-top:12px"><button class="pri" id="jCreate">Créer un salon</button></div>
+    <p class="mute" style="text-align:center;margin:12px 0 6px">ou</p>
+    <label for="jRoom">Code du salon reçu</label>
+    <input id="jRoom" maxlength="40" placeholder="CHAT-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false">
+    <div class="row" style="margin-top:12px"><button class="ghost" id="jJoin">Rejoindre</button></div>
+    <div id="jWho" class="hidden">
+      <p style="margin:14px 0 0;font-weight:800">Qui es-tu ?</p>
+      <div class="join-who" id="jWhoList"></div>
+    </div>
+    <p id="jErr" class="hidden" style="color:var(--bad);font-weight:700"></p>
+  </div>
+  <div class="card">
+    <h2>Juste jouer</h2>
+    <p class="mute">La partie solo marche sans salon, même hors ligne.</p>
+    <div class="row"><button class="ghost" id="jSolo">Partie solo</button></div>
+  </div>
+</section>
+
+<!-- HOME -->
+<section id="home" class="hidden">
+  <div class="hero"><span class="heroCat"></span><div><h1>Miaou Duel</h1><p class="tag" id="hello">Sudoku des chats, en duel à distance</p></div></div>
+  <div class="card" id="netCard" hidden><p class="mute" id="net"></p></div>
+  <div class="card" id="todoCard" hidden>
+    <h2>À toi de jouer</h2>
+    <div class="list" id="todo"></div>
+  </div>
+  <div class="card">
+    <h2>Lancer un défi</h2>
+    <p class="mute" id="duelHelp">Tu joues une grille, ton amie reçoit une notification et joue exactement la même.</p>
+    <div class="seg" id="diffSeg">
+      <button data-d="0" aria-pressed="false">Facile</button>
+      <button data-d="1" aria-pressed="true">Moyen</button>
+      <button data-d="2" aria-pressed="false">Difficile</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="pri" id="newDuel">Nouveau défi</button>
+      <button class="ghost" id="newSolo">Partie solo</button>
+    </div>
+  </div>
+  <div class="card" id="resumeCard" hidden>
+    <h2>Partie solo en cours</h2>
+    <p class="mute" id="resumeTxt"></p>
+    <div class="row"><button class="pri" id="resume">Reprendre</button></div>
+  </div>
+  <div class="card" id="waitCard" hidden>
+    <h2>En attente</h2>
+    <div class="list" id="wait"></div>
+  </div>
+  <div class="card" id="doneCard" hidden>
+    <h2>Le score</h2>
+    <div id="tally"></div>
+    <div class="list" id="done"></div>
+  </div>
+  <div class="card" id="roomCard" hidden>
+    <h2>Réglages</h2>
+    <div id="pushBox">
+      <p id="pushTxt" class="mute"></p>
+      <div class="row"><button class="pri" id="pushBtn">Activer les notifications</button></div>
+    </div>
+    <p style="font-weight:800;margin:14px 0 6px">Code du salon</p>
+    <div class="code" id="roomCode"></div>
+    <div class="row" style="margin-top:10px"><button class="ghost" id="invite">Copier l'invitation</button></div>
+    <p class="mute small" id="inviteOk"></p>
+    <div class="row" style="margin-top:6px"><button class="ghost" id="leave">Changer de salon</button></div>
+  </div>
+  <p class="mute" style="color:#fff;text-align:center;margin-top:16px">Score = temps + 30 s par erreur + 60 s par indice. Le plus petit gagne.</p>
+</section>
+
+<!-- GAME -->
+<section id="game" class="hidden">
+  <div class="top"><button id="back" aria-label="Accueil">‹ Accueil</button><span id="gTitle">Moyen</span><button id="modeBtn" aria-label="Basculer chats ou chiffres">Chiffres</button></div>
+  <div class="stats">
+    <div class="stat"><b id="sTime">0:00</b><span>temps</span></div>
+    <div class="stat"><b id="sErr">0</b><span>erreurs</span></div>
+    <div class="stat"><b id="sHint">0</b><span>indices</span></div>
+  </div>
+  <div class="vs hidden" id="vs"></div>
+  <div id="board" role="grid" aria-label="Grille"></div>
+  <div class="pad" id="pad"></div>
+  <div class="tools">
+    <button id="tUndo">Annuler</button>
+    <button id="tErase">Effacer</button>
+    <button id="tNote" aria-pressed="false">Notes</button>
+    <button id="tHint">Indice</button>
+  </div>
+</section>
+
+<!-- END -->
+<section id="end" class="hidden">
+  <div class="card pop">
+    <h2 id="eTitle">Grille terminée</h2>
+    <div class="bars" id="eBars"></div>
+    <p id="eTxt"></p>
+    <div class="row" style="margin-top:10px">
+      <button class="pri" id="again">Nouveau défi</button>
+      <button class="ghost" id="home2">Accueil</button>
+    </div>
+  </div>
+</section>
+
+<!-- CONFIRM -->
+<section id="confirm" class="hidden">
+  <div class="card pop">
+    <h2>Changer de salon ?</h2>
+    <p>Tu quittes ce salon sur ce téléphone. Tes duels restent enregistrés : tu pourras revenir avec le même code et choisir ton prénom.</p>
+    <div class="row"><button class="pri" id="cYes">Changer</button><button class="ghost" id="cNo">Annuler</button></div>
+  </div>
+</section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
