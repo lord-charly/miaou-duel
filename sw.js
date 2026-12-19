@@ -1,5 +1,5 @@
 // Service worker : jeu hors ligne + notifications.
-const CACHE = 'miaou-v4';
+const CACHE = 'miaou-v5';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
