@@ -146,3 +146,16 @@ table.best tr.me td:first-child{color:var(--acc)}
 #prep>div{display:grid;justify-items:center;gap:10px;font-size:18px}
 @media(prefers-reduced-motion:no-preference){#prep .heroCat svg{animation:bob 1s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-8px)}}}
 table.best td{padding:10px 4px;font-size:14px}
+
+#resultModal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:20px;background:rgba(74,40,38,.45)}
+#resultModal[hidden]{display:none}
+#resultModal .modal{width:min(420px,100%);background:var(--card);border-radius:28px;padding:22px 20px 20px;text-align:center;box-shadow:0 20px 50px rgba(60,20,10,.35)}
+#mCat{display:grid;place-items:center;margin-top:-4px}
+#mTitle{font-size:46px;margin:6px 0 2px}
+#resultModal.win #mTitle{color:var(--acc)}#resultModal.lose #mTitle{color:#5a6c9e}#resultModal.tie #mTitle{color:#45a99f}
+#mSub{margin:0 0 14px}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:var(--peer);border-radius:16px;padding:10px 14px;margin-top:8px}
+.mrow small{display:block;color:var(--mute);font-weight:600;font-size:13px}
+.mrow strong{font:800 28px/1 "Baloo 2",sans-serif;font-variant-numeric:tabular-nums}
+.mrow.best{background:var(--acc);color:#fff}.mrow.best small{color:rgba(255,255,255,.85)}
+@media(prefers-reduced-motion:no-preference){#resultModal.win #mCat svg{animation:hop .6s ease 2}@keyframes hop{40%{transform:translateY(-14px) rotate(-6deg)}}}

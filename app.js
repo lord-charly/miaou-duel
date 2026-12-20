@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='27';
+const VERSION='28';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -303,12 +303,36 @@ async function finish(){
   const room=duels.get(S.duelId)?.room,u=roomPlayer(room);
   const r={duel:S.duelId,room,u,t:mine.t,m:mine.m,h:mine.h,at:Date.now()};
   results.set(S.duelId+'_'+u,r);markSeen('r:'+S.duelId);
-  showResult(S.duelId);
+  showResult(S.duelId);resultPopups();
   if(!await sendResult(r)){store.set('pending',[...store.get('pending',[]),r]);toast("Résultat gardé sur ce téléphone, il partira dès que le réseau revient.")}
   else refresh()
 }
 function bars(rows){const mx=Math.max(1,...rows.map(r=>score(r[1])));
   return rows.map(([n,x],i)=>`<div class="bar${i?' o':''}"><span>${esc(n)}</span><div><i style="width:${Math.max(6,score(x)/mx*100)}%"></i></div><b>${fs(x)}</b></div>`).join('')}
+/* ---------- fenêtre de fin de duel : victoire / défaite ---------- */
+// s'ouvre quand les deux ont joué (tout de suite si l'adversaire avait déjà joué, sinon dès que son résultat arrive)
+let popQueue=[],popOpen=null;
+function resultPopups(){if(!loaded&&!S?.duelId)return;
+  const shown=store.get('popShown',null);const done=all().filter(x=>x.mine&&x.opp);
+  if(!shown){const m={};for(const x of done)m[x.id]=1;store.set('popShown',m);return} // première fois : pas de pop-up pour l'historique
+  for(const x of done)if(!shown[x.id]&&!popQueue.includes(x.id)&&popOpen!==x.id)popQueue.push(x.id);
+  if(!popOpen&&!visible('game'))nextPopup()}
+function nextPopup(){const id=popQueue.shift();if(!id){popOpen=null;return}
+  const x=info(id);if(!x||!x.mine||!x.opp)return nextPopup();
+  popOpen=id;const shown=store.get('popShown',{});shown[id]=1;store.set('popShown',shown);markSeen('r:'+id);
+  const v=verdict(x),me={n:'Toi',x:x.mine},op={n:nm(x.oid),x:x.opp};
+  $('mTitle').textContent=v==='w'?'Victoire !':v==='l'?'Défaite':'Égalité !';
+  $('resultModal').className=v==='w'?'win':v==='l'?'lose':'tie';
+  $('mSub').textContent=`${v==='w'?'Tu bats':v==='l'?'Tu perds contre':'Ex æquo avec'} ${op.n} · ${NAMES_D[x.d]}`;
+  $('mCat').innerHTML=kitten(v==='w'?1:v==='l'?6:4).replace('<svg','<svg width="96" height="96"');
+  const row=(p,best)=>`<div class="mrow${best?' best':''}"><span><b>${esc(p.n)}</b><small>${esc(detail(p.x))}</small></span><strong>${fs(p.x)}</strong></div>`;
+  const sa=score(x.mine),sb=score(x.opp);
+  $('mRows').innerHTML=row(me,sa<=sb)+row(op,sb<=sa);
+  $('mAgain').dataset.room=x.room||'';
+  $('resultModal').hidden=false;try{navigator.vibrate?.(v==='w'?[60,40,60,40,120]:80)}catch(e){}}
+$('mClose').onclick=()=>{$('resultModal').hidden=true;popOpen=null;nextPopup()};
+$('mAgain').onclick=()=>{const room=$('mAgain').dataset.room;$('resultModal').hidden=true;popOpen=null;popQueue=[];if(room&&roomPlayer(room))newDuel(room)};
+
 function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen('r:'+id);
   if(x.opp){const v=verdict(x);$('eTitle').textContent=v==='w'?'Victoire !':v==='l'?`${nm(x.oid)} gagne`:'Égalité parfaite';
     $('eBars').innerHTML=bars([['Toi',x.mine],[nm(x.oid),x.opp]]);
@@ -362,7 +386,7 @@ async function refresh(){if(!rooms.length||busy||!ONLINE)return;busy=true;
     if(visible('home'))renderHome();
     if(visible('end')&&endId)showResult(endId);
     if(visible('game'))renderVs();
-    alerts();
+    alerts();resultPopups();
   }catch(e){setNet(loaded?"Pas de réseau : les duels affichés peuvent dater un peu.":"Le tableau des duels ne répond pas. Vérifie ta connexion.")}
   finally{busy=false}}
 setInterval(()=>{if(!document.hidden&&!visible('game'))refresh()},20000);

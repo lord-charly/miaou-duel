@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miaou Duel</title>
-<meta name="miaou-version" content="27">
+<meta name="miaou-version" content="28">
 <meta name="description" content="Puzzle de chats, en duel à distance avec une amie.">
 <meta name="theme-color" content="#f8f1ea">
 <meta name="color-scheme" content="light only">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <main>
@@ -199,8 +199,17 @@
 </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="resultModal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="modal pop">
+    <div id="mCat"></div>
+    <h2 id="mTitle">Victoire !</h2>
+    <p class="mute" id="mSub"></p>
+    <div id="mRows"></div>
+    <div class="row" style="margin-top:14px"><button class="pri" id="mAgain">Revanche</button><button class="ghost" id="mClose">Fermer</button></div>
+  </div>
+</div>
 <div id="prep" hidden><div><span class="heroCat"></span><b>Préparation de la grille…</b></div></div>
-<script src="config.js?v=27"></script>
-<script src="app.js?v=27"></script>
+<script src="config.js?v=28"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
