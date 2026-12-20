@@ -1,0 +1,26 @@
+# Garde le projet Supabase éveillé : l'offre gratuite le met en pause après 7 jours sans activité.
+# Tous les 3 jours, on fait une petite demande à la base, avec la même clé publique que le jeu (config.js).
+name: Garder Supabase éveillé
+
+on:
+  schedule:
+    - cron: "17 6 */3 * *"   # tous les 3 jours vers 6 h 17 (UTC)
+  workflow_dispatch:          # bouton « Run workflow » pour le lancer à la main
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Interroger la base
+        run: |
+          URL=$(grep -o 'supabaseUrl: *"[^"]*"' config.js | cut -d'"' -f2)
+          KEY=$(grep -o 'supabaseKey: *"[^"]*"' config.js | cut -d'"' -f2)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "config.js n'a pas l'adresse ou la clé Supabase"; exit 1; fi
+          CODE=$(curl -s -o /tmp/r.txt -w '%{http_code}' -X POST "$URL/rest/v1/rpc/mdk_room" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"p_room":"CHAT-PING-PING-PING"}')
+          echo "Réponse de Supabase : HTTP $CODE $(cat /tmp/r.txt)"
+          [ "$CODE" = "200" ]
