@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='28';
+const VERSION='29';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -114,7 +114,7 @@ let profile=store.get('profile',null);           // {name}
 let rooms=store.get('rooms',null);                // [{room, player, invited?, at?}]
 if(!Array.isArray(rooms)){const old=store.get('me',null);rooms=old&&old.room?[{room:old.room,player:old.player}]:[];store.set('rooms',rooms)}
 if(!profile&&rooms.length){profile={name:store.get('name','')||''};store.set('profile',profile)}
-let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home';
+let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home', updateReady=false;
 
 function setDiff(d){diff=d;store.set('diff',d);for(const b of $('diffSeg').children)b.setAttribute('aria-pressed',b.dataset.d==d)}
 setDiff(diff);
@@ -122,7 +122,7 @@ $('diffSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(
 
 const SECTIONS=['join','home','game','end','confirm'];
 const visible=id=>!$(id).classList.contains('hidden');
-function show(id){for(const s of SECTIONS)$(s).classList.toggle('hidden',s!==id);window.scrollTo(0,0);
+function show(id){for(const s of SECTIONS)$(s).classList.toggle('hidden',s!==id);window.scrollTo(0,0);if(id!=='game'&&updateReady)setTimeout(applyUpdate,300);
   if(id==='home'||id==='join')lastHome=id;if(id==='home')renderHome();if(id==='join')renderJoin()}
 const goHome=()=>show(profile?'home':'join');
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),4500);try{navigator.vibrate?.([80,60,80])}catch(e){}}
@@ -493,7 +493,9 @@ $('pushBtn').onclick=async()=>{try{
   renderPush()};
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data==='refresh')refresh()});
+// nouvelle version téléchargée en arrière-plan : on recharge dès qu'on n'est pas en pleine partie
+function applyUpdate(){if(updateReady&&!visible('game')&&$('resultModal').hidden)location.reload()}
+navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data==='refresh')refresh();if(e.data==='update'){updateReady=true;applyUpdate()}});
 
 /* ---------- boot ---------- */
 {const q=new URLSearchParams(location.search);const d=q.get('duel');

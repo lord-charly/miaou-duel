@@ -1,6 +1,6 @@
-// Service worker : jeu hors ligne + notifications.
-const CACHE = 'miaou-v28';
-const SHELL = ['./', 'index.html', 'style.css?v=28', 'app.js?v=28', 'config.js?v=28', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+// Service worker : ouverture instantanée, jeu hors ligne, mises à jour en arrière-plan, notifications.
+const CACHE = 'miaou-v29';
+const SHELL = ['./', 'style.css?v=29', 'app.js?v=29', 'config.js?v=29', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -8,16 +8,40 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// Réseau d'abord pour nos fichiers (mises à jour visibles tout de suite), cache si hors ligne.
+
+const versionOf = html => (html.match(/name="miaou-version" content="(\d+)"/) || [])[1];
+
+// La page : on affiche tout de suite la copie gardée, et on vérifie en même temps s'il existe une version plus récente.
+async function page(e) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match('./');
+  const old = cached ? versionOf(await cached.clone().text()) : null; // lu avant d'afficher la copie
+  const fresh = fetch(e.request.url.split('?')[0], {cache: 'no-cache'}).then(async r => {
+    if (!r.ok) return r;
+    const html = await r.clone().text();
+    await cache.put('./', r.clone());
+    if (cached && versionOf(html) && versionOf(html) !== old) {
+      // nouvelle version : on télécharge ses fichiers, puis on prévient la page qu'elle peut se recharger
+      const urls = [...html.matchAll(/(?:href|src)="([^"]+\?v=\d+)"/g)].map(m => m[1]);
+      await Promise.all(urls.map(u => fetch(u).then(x => x.ok && cache.put(u, x)).catch(() => {})));
+      for (const c of await self.clients.matchAll({type: 'window'})) c.postMessage('update');
+    }
+    return r;
+  }).catch(() => null);
+  if (cached) { e.waitUntil(fresh); return cached; }
+  return (await fresh) || new Response('Hors ligne', {status: 503});
+}
+
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  if (u.origin === location.origin) {
-    // toujours redemander au serveur (pas la copie du navigateur) pour avoir la dernière version
-    e.respondWith(fetch(e.request, {cache: 'no-cache'}).then(r => { const c = r.clone(); caches.open(CACHE).then(k => k.put(e.request, c)); return r; })
-      .catch(() => caches.match(e.request).then(r => r || caches.match(e.request, {ignoreSearch: true})).then(r => r || caches.match('index.html'))));
-  } else if (/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) {
-    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => { const c = res.clone(); caches.open(CACHE).then(k => k.put(e.request, c)); return res; })));
+  if (e.request.mode === 'navigate' && u.origin === location.origin) { e.respondWith(page(e)); return; }
+  if (u.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) {
+    // fichiers versionnés (?v=…), icônes, polices : la copie gardée d'abord, le réseau seulement si elle manque
+    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => {
+      if (res.ok) { const c = res.clone(); caches.open(CACHE).then(k => k.put(e.request, c)); }
+      return res;
+    })));
   }
 });
 
