@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miaou Duel</title>
-<meta name="miaou-version" content="26">
+<meta name="miaou-version" content="27">
 <meta name="description" content="Puzzle de chats, en duel à distance avec une amie.">
 <meta name="theme-color" content="#f8f1ea">
 <meta name="color-scheme" content="light only">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
 <main>
@@ -151,6 +151,7 @@
     <h2>Réglages</h2>
     <p>Tu joues sous le prénom <b id="meName"></b>.</p>
     <p class="mute" id="pushState"></p>
+    <div class="row" style="margin-top:6px"><button class="ghost" id="pushTest">Tester les notifications</button></div>
     <div class="row" style="margin-top:6px"><button class="ghost" id="leave">Oublier ce téléphone</button></div>
   </div>
   <p class="mute" style="text-align:center;margin-top:16px">Score = temps + 30 s par erreur + 60 s par indice. Le plus petit gagne. Une erreur fait recommencer la grille.</p>
@@ -199,7 +200,7 @@
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="prep" hidden><div><span class="heroCat"></span><b>Préparation de la grille…</b></div></div>
-<script src="config.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="config.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

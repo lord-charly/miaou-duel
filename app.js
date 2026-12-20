@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='26';
+const VERSION='27';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -366,7 +366,7 @@ async function refresh(){if(!rooms.length||busy||!ONLINE)return;busy=true;
   }catch(e){setNet(loaded?"Pas de réseau : les duels affichés peuvent dater un peu.":"Le tableau des duels ne répond pas. Vérifie ta connexion.")}
   finally{busy=false}}
 setInterval(()=>{if(!document.hidden&&!visible('game'))refresh()},20000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();flush()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();flush();ensurePush()}});
 addEventListener('online',flush);
 
 /* ---------- profil, invitations ---------- */
@@ -438,12 +438,28 @@ function renderPush(){const box=$('pushBox'),t=$('pushTxt'),b=$('pushBtn'),st=$(
   else if(isIOS&&!standalone){msg="Pour être prévenu·e quand on te défie, installe le jeu : touche Partager en bas de Safari, puis « Sur l'écran d'accueil », puis ouvre Miaou Duel depuis l'icône. Tu retrouveras directement tes duels.";show_=true}
   else if(!canPush)msg="Ce navigateur ne sait pas recevoir de notifications. Le jeu te préviendra à l'ouverture.";
   else if(Notification.permission==='denied'){msg="Les notifications sont bloquées. Réactive-les dans Réglages → Notifications → Miaou Duel.";show_=true}
-  else if(Notification.permission==='granted'&&store.get('pushOk',false))msg='Notifications activées : tu es prévenu·e quand on te défie ou qu\'on joue ton défi.';
+  else if(Notification.permission==='granted')msg='Notifications activées : tu es prévenu·e quand on te défie ou qu\'on joue ton défi.';
   else{msg="Sois prévenu·e dès qu'on te défie, même quand le jeu est fermé.";show_=true;btn=true}
   box.hidden=!show_;t.textContent=msg;b.hidden=!btn;st.textContent=msg}
 async function currentSub(){const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapidPublicKey)})}
 async function subscribeRoom(room){try{if(!canPush||!store.get('pushOk',false)||Notification.permission!=='granted')return;const r=rooms.find(x=>x.room===room);if(!r)return;
   const sub=await currentSub();await rpc('mdk_subscribe',{p_room:r.room,p_player:r.player,p_sub:sub.toJSON()})}catch(e){}}
+// à chaque ouverture : si les notifications sont autorisées, on renouvelle l'abonnement pour tous les duels
+let lastEnsure=0;
+async function ensurePush(force){if(!CFG.vapidPublicKey||!canPush||!rooms.length)return false;if(Notification.permission!=='granted')return false;
+  if(!force&&Date.now()-lastEnsure<30*60*1000)return true;lastEnsure=Date.now();
+  try{const sub=await currentSub();for(const r of rooms)await rpc('mdk_subscribe',{p_room:r.room,p_player:r.player,p_sub:sub.toJSON()});store.set('pushOk',true);return true}
+  catch(e){lastEnsure=0;return false}}
+$('pushTest').onclick=async()=>{const b=$('pushTest');b.disabled=true;
+  try{if(Notification.permission!=='granted'){toast("Active d'abord les notifications (carte en haut de l'accueil).");return}
+    await ensurePush(true);const r=rooms[0];if(!r){toast("Invite d'abord quelqu'un : les notifications passent par tes duels.");return}
+    const res=await fetch(`${CFG.supabaseUrl}/functions/v1/notify`,{method:'POST',headers:headers(),body:JSON.stringify({room:r.room,player:r.player,test:true})});
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok)toast("Le serveur des notifications n'a pas répondu ("+res.status+"). Vérifie la fonction notify dans Supabase.");
+    else if(j.sent>0)toast('Notification envoyée ! Elle doit arriver dans quelques secondes.');
+    else toast("Aucun abonnement trouvé pour ce téléphone. Ferme et rouvre le jeu depuis l'icône, puis réessaie.")}
+  catch(e){toast("Impossible de tester : pas de réseau ?")}
+  finally{b.disabled=false}};
 $('pushBtn').onclick=async()=>{try{
   const perm=await Notification.requestPermission();if(perm!=='granted'){renderPush();return}
   const sub=await currentSub();
@@ -464,5 +480,5 @@ navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data==='refresh')
    else loadInvite(sal).then(async inv=>{if(!inv)return;
      if(profile){try{await joinRoom(inv,profile.name);invite=null;history.replaceState(null,'',location.pathname);toast(`Tu es en duel avec ${inv.players[0]?.name||'ton adversaire'} !`);show('home');refresh()}catch(e){toast(netErr(e))}}
      else if(ami){$('jName').value=ami;$('jGo').click()}})}
- if(rooms.length){refresh().then(()=>{if(d&&info(d))play(d)});flush()}}
+ if(rooms.length){refresh().then(()=>{if(d&&info(d))play(d)});flush();ensurePush()}}
 }

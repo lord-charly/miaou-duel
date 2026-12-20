@@ -42,13 +42,30 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   try {
-    const { room, player, duel } = await req.json();
-    if (!ROOM.test(room) || !UUID.test(player) || !UUID.test(duel)) return json({ error: "bad input" }, 400);
+    const { room, player, duel, test } = await req.json();
+    if (!ROOM.test(room) || !UUID.test(player) || (!test && !UUID.test(duel))) return json({ error: "bad input" }, 400);
     const room_ = encodeURIComponent(room);
 
     const players: { id: string; name: string }[] = await db(`mdk_players?room=eq.${room_}&select=id,name`);
     const me = players.find((p) => p.id === player);
     if (!me) return json({ error: "unknown player" }, 403);
+
+    // test : une notification à soi-même, pour vérifier que le téléphone est bien abonné
+    if (test) {
+      const mine: { endpoint: string; sub: { endpoint: string; keys: { p256dh: string; auth: string } } }[] =
+        await db(`mdk_subs?player=eq.${player}&select=endpoint,sub`);
+      let sent = 0;
+      for (const s of mine) {
+        try {
+          await webpush.sendNotification(s.sub, JSON.stringify({ title: "Miaou Duel", body: "Les notifications marchent !", tag: "test" }), { TTL: 600 });
+          sent++;
+        } catch (e) {
+          const code = (e as { statusCode?: number }).statusCode;
+          if (code === 404 || code === 410) await db(`mdk_subs?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: "DELETE" });
+        }
+      }
+      return json({ sent, subscriptions: mine.length });
+    }
     const [du] = await db(`mdk_duels?id=eq.${duel}&room=eq.${room_}&select=id,d,by`);
     if (!du) return json({ error: "unknown duel" }, 404);
     const res: Res[] = await db(`mdk_results?duel=eq.${duel}&select=player,t,m,h`);
