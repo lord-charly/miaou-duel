@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='30';
+const VERSION='31';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -84,7 +84,7 @@ function logical(N,reg,givens){const U=units(N,reg);const cand=new Set([...Array
     for(const i of [...cand]){const t=new Set(cand);kill(i,t);if(U.some(u=>!u.some(j=>cats.has(j)||j===i)&&!u.some(j=>t.has(j)))){cand.delete(i);prog=true}}
     if(!prog)return false}
   return true}
-function make(seed,d){const N=SIZES[d];const r=rng(seed);
+function makeV1(seed,d){const N=SIZES[d];const r=rng(seed);
   for(let attempt=0;attempt<150;attempt++){const sol=perm(N,r);const reg=grow(N,sol,r);if(!makeUnique(N,sol,reg,r))continue;
     const order=shuffle([...Array(N).keys()],r);const g=[];const maxG=d===2?1:2;const cells=()=>g.map(i=>i*N+sol[i]);
     let ok=logical(N,reg,cells());while(!ok&&g.length<maxG){g.push(order[g.length]);ok=logical(N,reg,cells())}
@@ -93,6 +93,31 @@ function make(seed,d){const N=SIZES[d];const r=rng(seed);
   // secours (jamais vu en test) : grille unique avec plus de chats de départ
   const sol=perm(N,r);const reg=grow(N,sol,r);makeUnique(N,sol,reg,r);return{N,sol,reg,giv:[0,1,2].map(i=>i*N+sol[i])}}
 
+
+
+/* ---------- générateur v2 : zones plus équilibrées et variées, couleurs mélangées ----------
+   Les grilles v2 ont une graine >= 2^31 : un duel lancé avant cette version garde son ancienne grille. */
+const V2=2**31;
+function grow2(N,sol,r){const reg=Array(N*N).fill(-1);sol.forEach((c,i)=>reg[i*N+c]=i);let left=N*N-N;const size=Array(N).fill(1);
+  const snake=r()<0.5; // une grille sur deux : zones plus allongées
+  while(left){let tot=0;const w=size.map(s=>1/(s*s));for(const x of w)tot+=x;let t=r()*tot,k=0;while(t>w[k]){t-=w[k];k++}
+    const cells=[];for(let i=0;i<N*N;i++)if(reg[i]===k)for(const j of nb4(N,i))if(reg[j]<0)cells.push(j);
+    if(!cells.length){size[k]=1e9;if(size.every(s=>s>=1e9))break;continue}
+    let pick=cells[Math.floor(r()*cells.length)];
+    if(snake){const sc=j=>nb4(N,j).filter(x=>reg[x]===k).length;const best=cells.filter(j=>sc(j)===1);if(best.length&&r()<0.7)pick=best[Math.floor(r()*best.length)]}
+    reg[pick]=k;size[k]++;left--}
+  for(let pass=0;pass<N*N&&reg.includes(-1);pass++)for(let i=0;i<N*N;i++)if(reg[i]<0){const v=nb4(N,i).map(j=>reg[j]).filter(x=>x>=0);if(v.length)reg[i]=v[Math.floor(r()*v.length)]}
+  return reg}
+function balanced(N,reg){const c=Array(N).fill(0);for(const z of reg)c[z]++;return Math.min(...c)>=2&&Math.max(...c)<=Math.ceil(N*2.6)}
+function makeV2(seed,d){const N=SIZES[d];const r=rng(seed);const A=[300,300,120,20][d];
+  const finish=(sol,reg)=>{const order=shuffle([...Array(N).keys()],r);const g=[];const maxG=d===2?1:2;const cells=()=>g.map(i=>i*N+sol[i]);
+    let ok=logical(N,reg,cells());while(!ok&&g.length<maxG){g.push(order[g.length]);ok=logical(N,reg,cells())}
+    if(!ok)return null;if(d===0&&!g.length)g.push(order[0]);
+    const col=shuffle([...Array(N).keys()],r);return{N,sol,reg:reg.map(k=>col[k]),giv:cells()}};
+  for(let a=0;a<A;a++){const sol=perm(N,r);const reg=grow2(N,sol,r);if(!makeUnique(N,sol,reg,r)||!balanced(N,reg))continue;const m=finish(sol,reg);if(m)return m}
+  for(let a=0;a<150;a++){const sol=perm(N,r);const reg=grow(N,sol,r);if(!makeUnique(N,sol,reg,r))continue;const m=finish(sol,reg);if(m)return m}
+  const m=makeV1(seed,d);return m}
+function make(seed,d){return seed>=V2?makeV2(seed-V2,d):makeV1(seed,d)}
 
 /* ---------- helpers ---------- */
 const CFG=window.MIAOU_CONFIG||{};
@@ -105,7 +130,7 @@ const num=(v,max)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=0?Math.min(v,
 const detail=x=>`${fmt(x.t)}, ${x.m} erreur${x.m>1?'s':''}${x.h?`, ${x.h} indice${x.h>1?'s':''}`:''}`;
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-const newSeed=()=>Math.floor(Math.random()*2**31);
+const newSeed=()=>V2+Math.floor(Math.random()*2**31); // >= 2^31 : générateur v2
 
 /* ---------- state ---------- */
 let S=null, diff=store.get('diff',1), mode=store.get('mode','cats'), tick=null, endId=null;
