@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='29';
+const VERSION='30';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -279,10 +279,11 @@ function play(id){const x=info(id);if(!x)return;if(x.mine)return showResult(id);
   markSeen('c:'+id);const g=games()[id];if(g){S=g;openGame()}else start(x.s,x.d,id)}
 
 let creating=false;
-async function newDuel(room){const player=roomPlayer(room);if(!player||creating)return;creating=true;
+// d : niveau voulu (par défaut celui choisi sur l'accueil ; une revanche garde le niveau de la partie)
+async function newDuel(room,d=diff){const player=roomPlayer(room);if(!player||creating)return;creating=true;
   const seed=newSeed();
-  try{const id=await rpc('mdk_new_duel',{p_room:room,p_player:player,p_seed:seed,p_d:diff});
-    duels.set(id,{room,s:seed,d:diff,by:player,at:Date.now()});start(seed,diff,id)}
+  try{const id=await rpc('mdk_new_duel',{p_room:room,p_player:player,p_seed:seed,p_d:d});
+    duels.set(id,{room,s:seed,d,by:player,at:Date.now()});start(seed,d,id)}
   catch(e){toast(e.status?"Le duel a été refusé : "+e.message:"Pas de connexion. Réessaie quand tu as du réseau.")}
   finally{creating=false}}
 
@@ -299,7 +300,7 @@ async function finish(){
   if(!S.duelId){endId=null;$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',mine]]);
     $('eTxt').textContent=`Ton score : ${fs(mine)} (${detail(mine)}).`;
     if(S.daily){const b=store.get('dailyBest',{});if(!b[S.daily]||score(mine)<score(b[S.daily]))b[S.daily]=mine;store.set('dailyBest',b)}
-    $('again').textContent='Nouvelle partie';show('end');return}
+    lastSoloD=S.d;$('again').textContent='Nouvelle partie';show('end');return}
   const room=duels.get(S.duelId)?.room,u=roomPlayer(room);
   const r={duel:S.duelId,room,u,t:mine.t,m:mine.m,h:mine.h,at:Date.now()};
   results.set(S.duelId+'_'+u,r);markSeen('r:'+S.duelId);
@@ -328,10 +329,10 @@ function nextPopup(){const id=popQueue.shift();if(!id){popOpen=null;return}
   const row=(p,best)=>`<div class="mrow${best?' best':''}"><span><b>${esc(p.n)}</b><small>${esc(detail(p.x))}</small></span><strong>${fs(p.x)}</strong></div>`;
   const sa=score(x.mine),sb=score(x.opp);
   $('mRows').innerHTML=row(me,sa<=sb)+row(op,sb<=sa);
-  $('mAgain').dataset.room=x.room||'';
+  $('mAgain').dataset.room=x.room||'';$('mAgain').dataset.d=x.d;
   $('resultModal').hidden=false;try{navigator.vibrate?.(v==='w'?[60,40,60,40,120]:80)}catch(e){}}
 $('mClose').onclick=()=>{$('resultModal').hidden=true;popOpen=null;nextPopup()};
-$('mAgain').onclick=()=>{const room=$('mAgain').dataset.room;$('resultModal').hidden=true;popOpen=null;popQueue=[];if(room&&roomPlayer(room))newDuel(room)};
+$('mAgain').onclick=()=>{const room=$('mAgain').dataset.room;$('resultModal').hidden=true;popOpen=null;popQueue=[];if(room&&roomPlayer(room))newDuel(room,+$('mAgain').dataset.d||0)};
 
 function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen('r:'+id);
   if(x.opp){const v=verdict(x);$('eTitle').textContent=v==='w'?'Victoire !':v==='l'?`${nm(x.oid)} gagne`:'Égalité parfaite';
@@ -340,7 +341,8 @@ function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen
   else{$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',x.mine]]);
     $('eTxt').textContent=`Ton score : ${fs(x.mine)} (${detail(x.mine)}). ${nm(x.oid)} reçoit le défi, et tu verras son résultat ici dès que ce sera joué.`}
   $('again').textContent=x.opp?'Revanche':'Nouveau défi';show('end')}
-$('again').onclick=()=>{const room=endId&&info(endId)?.room;if(room&&roomPlayer(room))newDuel(room);else start(newSeed(),soloDiff,null)};
+let lastSoloD=null;
+$('again').onclick=()=>{const x=endId&&info(endId),room=x?.room;if(room&&roomPlayer(room))newDuel(room,x.d);else start(newSeed(),lastSoloD??soloDiff,null)};
 $('home2').onclick=goHome;
 // niveau de la partie solo, séparé de celui des duels
 let soloDiff=store.get('soloDiff',1);
