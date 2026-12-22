@@ -61,7 +61,7 @@ display:grid;place-items:center;font-family:"Baloo 2",sans-serif;font-size:clamp
 .pad button svg{width:90%}
 .pad button[disabled]{opacity:.3}
 .pad small{position:absolute;bottom:2px;right:4px;font:700 10px Nunito;color:var(--mute)}
-.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .tools button{font-size:14px;padding:6px}
 .tools button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
 .big{font-size:52px;font-family:"Baloo 2",sans-serif;line-height:1}

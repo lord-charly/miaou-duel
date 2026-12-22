@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miaou Duel</title>
-<meta name="miaou-version" content="31">
+<meta name="miaou-version" content="32">
 <meta name="description" content="Puzzle de chats, en duel à distance avec une amie.">
 <meta name="theme-color" content="#f8f1ea">
 <meta name="color-scheme" content="light only">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="style.css?v=32">
 </head>
 <body>
 <main>
@@ -53,9 +53,8 @@
     <ul class="rules score-rules">
       <li><b>Ton score, c'est ton temps</b>, plus les malus. Le plus petit score gagne.</li>
       <li><b>+30 s</b> par erreur (chat mal placé), en plus du temps perdu à recommencer.</li>
-      <li><b>+60 s</b> par indice utilisé.</li>
     </ul>
-    <p class="mute small">Exemple : 4:10 de jeu, 1 erreur et 1 indice donnent 4:10 + 0:30 + 1:00 = <b>5:40</b>.</p>
+    <p class="mute small">Exemple : 4:10 de jeu et 1 erreur donnent 4:10 + 0:30 = <b>4:40</b>.</p>
     <p class="mute small">Touche une case pour la barrer (✕), touche la croix pour l'enlever. Touche deux fois rapidement une case, vide ou barrée, pour poser un chat : un chat bien placé reste, on ne peut plus l'enlever. Glisse le doigt pour barrer plusieurs cases d'un coup. Un chat avec un cadenas est déjà placé pour t'aider à démarrer.</p>
   </div>
   <div class="card">
@@ -142,9 +141,8 @@
     <ul class="rules score-rules">
       <li><b>Ton score, c'est ton temps</b>, plus les malus. Le plus petit score gagne.</li>
       <li><b>+30 s</b> par erreur (chat mal placé), en plus du temps perdu à recommencer.</li>
-      <li><b>+60 s</b> par indice utilisé.</li>
     </ul>
-    <p class="mute small">Exemple : 4:10 de jeu, 1 erreur et 1 indice donnent 4:10 + 0:30 + 1:00 = <b>5:40</b>.</p>
+    <p class="mute small">Exemple : 4:10 de jeu et 1 erreur donnent 4:10 + 0:30 = <b>4:40</b>.</p>
     <p class="mute small">Touche une case pour la barrer (✕), touche la croix pour l'enlever. Touche deux fois rapidement une case, vide ou barrée, pour poser un chat : un chat bien placé reste, on ne peut plus l'enlever. Glisse le doigt pour barrer plusieurs cases d'un coup. Un chat avec un cadenas est déjà placé pour t'aider à démarrer.</p>
   </div>
   <div class="card" id="roomCard">
@@ -154,7 +152,7 @@
     <div class="row" style="margin-top:6px"><button class="ghost" id="pushTest">Tester les notifications</button></div>
     <div class="row" style="margin-top:6px"><button class="ghost" id="leave">Oublier ce téléphone</button></div>
   </div>
-  <p class="mute" style="text-align:center;margin-top:16px">Score = temps + 30 s par erreur + 60 s par indice. Le plus petit gagne. Une erreur fait recommencer la grille.</p>
+  <p class="mute" style="text-align:center;margin-top:16px">Score = temps + 30 s par erreur. Le plus petit gagne. Une erreur fait recommencer la grille.</p>
 </section>
 
 <!-- GAME -->
@@ -171,8 +169,6 @@
   <div class="tools">
     <button id="tUndo">Annuler</button>
     <button id="tRestart">Effacer ✕</button>
-    <button id="tAssist" aria-pressed="false">Aide</button>
-    <button id="tHint">Indice <small id="sHint">0</small></button>
   </div>
 </section>
 
@@ -209,7 +205,7 @@
   </div>
 </div>
 <div id="prep" hidden><div><span class="heroCat"></span><b>Préparation de la grille…</b></div></div>
-<script src="config.js?v=31"></script>
-<script src="app.js?v=31"></script>
+<script src="config.js?v=32"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
