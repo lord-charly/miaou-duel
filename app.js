@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='34';
+const VERSION='35';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -133,8 +133,14 @@ const standalone=matchMedia('(display-mode: standalone)').matches||navigator.sta
 const newSeed=()=>V2+Math.floor(Math.random()*2**31); // >= 2^31 : générateur v2
 
 // Noël : uniquement le 25 décembre 2026 (date du téléphone)
-const isXmas=()=>{const d=new Date();return d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()===25};
-const HAT='<svg class="hat" viewBox="0 0 40 24" aria-hidden="true"><path d="M6 20 Q14 2 30 4 Q36 6 34 14 L30 12 Q28 8 22 9 Q16 12 14 20 Z" fill="#e23b3b" stroke="#3a2420" stroke-width="1.2" stroke-linejoin="round"/><rect x="3" y="17" width="26" height="6" rx="3" fill="#fff" stroke="#3a2420" stroke-width="1.2"/><circle cx="34" cy="15" r="3.4" fill="#fff" stroke="#3a2420" stroke-width="1.2"/></svg>';
+// jours de fête (date du téléphone) : bandeau sur l'accueil et à la fin des duels, chapeau sur le chaton
+const SANTA='<svg class="hat" viewBox="0 0 40 24" aria-hidden="true"><path d="M6 20 Q14 2 30 4 Q36 6 34 14 L30 12 Q28 8 22 9 Q16 12 14 20 Z" fill="#e23b3b" stroke="#3a2420" stroke-width="1.2" stroke-linejoin="round"/><rect x="3" y="17" width="26" height="6" rx="3" fill="#fff" stroke="#3a2420" stroke-width="1.2"/><circle cx="34" cy="15" r="3.4" fill="#fff" stroke="#3a2420" stroke-width="1.2"/></svg>';
+const PARTY='<svg class="hat party" viewBox="0 0 30 34" aria-hidden="true"><path d="M15 4 L26 30 L4 30 Z" fill="#5b6fd6" stroke="#3a2420" stroke-width="1.2" stroke-linejoin="round"/><path d="M11.6 12 L18.4 12 M9 19 L21 19 M6.6 25.5 L23.4 25.5" stroke="#f6c945" stroke-width="2.6" stroke-linecap="round"/><circle cx="15" cy="4" r="3.4" fill="#f6c945" stroke="#3a2420" stroke-width="1.2"/><rect x="3" y="28.5" width="24" height="4" rx="2" fill="#f6c945" stroke="#3a2420" stroke-width="1.2"/></svg>';
+const FESTS=[
+  {y:2026,m:11,d:25,cls:'xmas',title:'Joyeux Noël !',sub:'Miaou Duel te souhaite de belles fêtes',hat:SANTA},
+  {y:2027,m:0,d:1,cls:'ny',title:'Bonne année !',sub:'Miaou Duel te souhaite une belle année 2027',hat:PARTY},
+];
+const fest=()=>{const t=new Date();return FESTS.find(f=>t.getFullYear()===f.y&&t.getMonth()===f.m&&t.getDate()===f.d)||null};
 
 /* ---------- state ---------- */
 let S=null, diff=store.get('diff',1), mode=store.get('mode','cats'), tick=null, endId=null;
@@ -318,7 +324,7 @@ async function flush(){if(!rooms.length)return;const p=store.get('pending',[]);i
 
 async function finish(){
   const mine={t:S.t,m:S.m,h:S.h};
-  if(!S.duelId){endId=null;xmas('eXmas',false);$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',mine]]);
+  if(!S.duelId){endId=null;$('eXmas').hidden=true;$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',mine]]);
     $('eTxt').textContent=`Ton score : ${fs(mine)} (${detail(mine)}).`;
     if(S.daily){const b=store.get('dailyBest',{});if(!b[S.daily]||score(mine)<score(b[S.daily]))b[S.daily]=mine;store.set('dailyBest',b)}
     lastSoloD=S.d;$('again').textContent='Nouvelle partie';show('end');return}
@@ -351,16 +357,16 @@ function nextPopup(){const id=popQueue.shift();if(!id){popOpen=null;return}
   const sa=score(x.mine),sb=score(x.opp);
   $('mRows').innerHTML=row(me,sa<=sb)+row(op,sb<=sa);
   $('mAgain').dataset.room=x.room||'';$('mAgain').dataset.d=x.d;
-  const xm=isXmas();xmas('mXmas',xm);if(xm)$('mCat').insertAdjacentHTML('beforeend',HAT);
+  const fm=xmas('mXmas');if(fm)$('mCat').insertAdjacentHTML('beforeend',fm.hat);
   $('resultModal').hidden=false;try{navigator.vibrate?.(v==='w'?[60,40,60,40,120]:80)}catch(e){}}
 $('mClose').onclick=()=>{$('resultModal').hidden=true;popOpen=null;nextPopup()};
 $('mAgain').onclick=()=>{const room=$('mAgain').dataset.room;$('resultModal').hidden=true;popOpen=null;popQueue=[];if(room&&roomPlayer(room))newDuel(room,+$('mAgain').dataset.d||0)};
 
 // message de Noël : uniquement pour les duels terminés le 25 décembre 2026 (date du téléphone)
-function xmas(el,on){$(el).hidden=!on}
+function xmas(el){const f=fest(),e=$(el);e.hidden=!f;if(f){e.className='xmas'+(f.cls==='ny'?' ny':'');e.innerHTML=`<b>${f.title}</b><span>${f.sub}</span>`}return f}
 // bandeau de Noël sur l'accueil + bonnet sur le chaton du titre
-function xmasHome(el){const on=isXmas();xmas(el,on);for(const h of document.querySelectorAll('.heroCat')){const has=h.querySelector('.hat');if(on&&!has)h.insertAdjacentHTML('beforeend',HAT);if(!on&&has)has.remove()}}
-function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen('r:'+id);xmas('eXmas',isXmas());
+function xmasHome(el){const f=xmas(el);for(const h of document.querySelectorAll('.heroCat')){h.querySelector('.hat')?.remove();if(f)h.insertAdjacentHTML('beforeend',f.hat)}}
+function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen('r:'+id);xmas('eXmas');
   if(x.opp){const v=verdict(x);$('eTitle').textContent=v==='w'?'Victoire !':v==='l'?`${nm(x.oid)} gagne`:'Égalité parfaite';
     $('eBars').innerHTML=bars([['Toi',x.mine],[nm(x.oid),x.opp]]);
     $('eTxt').textContent=`Toi : ${detail(x.mine)}. ${nm(x.oid)} : ${detail(x.opp)}.`}

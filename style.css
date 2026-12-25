@@ -171,3 +171,9 @@ table.best td{padding:10px 4px;font-size:14px}
 
 .heroCat{position:relative;display:inline-block;width:84px;height:84px;flex:none}
 .heroCat svg.hat{position:absolute;width:54px;height:auto;left:22px;top:-12px;transform:rotate(14deg)}
+
+.xmas.ny{background:radial-gradient(circle at 4% 18%,#f6c945 0 2.2px,transparent 3px),radial-gradient(circle at 96% 20%,#ff7fa8 0 2.2px,transparent 3px),radial-gradient(circle at 5% 84%,#7fe0c4 0 2px,transparent 2.8px),radial-gradient(circle at 95% 84%,#f6c945 0 2px,transparent 2.8px),linear-gradient(135deg,#1d2350,#3b2f7a)}
+.xmas.ny b{color:#f6c945}
+.heroCat svg.hat.party{width:30px;left:34px;top:-12px;transform:rotate(12deg)}
+#mCat svg.hat.party{width:32px;left:40px;top:-8px;transform:rotate(12deg)}
+#resultModal .xmas{margin-bottom:14px}
