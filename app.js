@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='33';
+const VERSION='34';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -132,6 +132,10 @@ const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform===
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const newSeed=()=>V2+Math.floor(Math.random()*2**31); // >= 2^31 : générateur v2
 
+// Noël : uniquement le 25 décembre 2026 (date du téléphone)
+const isXmas=()=>{const d=new Date();return d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()===25};
+const HAT='<svg class="hat" viewBox="0 0 40 24" aria-hidden="true"><path d="M6 20 Q14 2 30 4 Q36 6 34 14 L30 12 Q28 8 22 9 Q16 12 14 20 Z" fill="#e23b3b" stroke="#3a2420" stroke-width="1.2" stroke-linejoin="round"/><rect x="3" y="17" width="26" height="6" rx="3" fill="#fff" stroke="#3a2420" stroke-width="1.2"/><circle cx="34" cy="15" r="3.4" fill="#fff" stroke="#3a2420" stroke-width="1.2"/></svg>';
+
 /* ---------- state ---------- */
 let S=null, diff=store.get('diff',1), mode=store.get('mode','cats'), tick=null, endId=null;
 // profil (un prénom) + un salon privé par adversaire
@@ -253,7 +257,7 @@ const verdict=x=>{const a=score(x.mine),b=score(x.opp);return a<b?'w':a>b?'l':'e
 const when=t=>{if(!t)return'';const d=new Date(t);return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
 const opponentOf=room=>(roomPlayers.get(room)||[]).find(p=>!isMe(p.id));
 
-function renderHome(){
+function renderHome(){xmasHome('hXmas');
   const sg=games().solo;$('resumeCard').hidden=!sg;if(sg)$('resumeTxt').textContent=`${NAMES_D[sg.d]} · ${fmt(sg.t)} · ${sg.m} erreur${sg.m>1?'s':''}`;
   $('hello').textContent=profile?.name?`Coucou ${profile.name} !`:'Puzzle de chats, en duel à distance';
   $('meName').textContent=profile?.name||'';
@@ -353,9 +357,9 @@ $('mClose').onclick=()=>{$('resultModal').hidden=true;popOpen=null;nextPopup()};
 $('mAgain').onclick=()=>{const room=$('mAgain').dataset.room;$('resultModal').hidden=true;popOpen=null;popQueue=[];if(room&&roomPlayer(room))newDuel(room,+$('mAgain').dataset.d||0)};
 
 // message de Noël : uniquement pour les duels terminés le 25 décembre 2026 (date du téléphone)
-const isXmas=()=>{const d=new Date();return d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()===25};
-const HAT='<svg class="hat" viewBox="0 0 40 24" aria-hidden="true"><path d="M6 20 Q14 2 30 4 Q36 6 34 14 L30 12 Q28 8 22 9 Q16 12 14 20 Z" fill="#e23b3b" stroke="#3a2420" stroke-width="1.2" stroke-linejoin="round"/><rect x="3" y="17" width="26" height="6" rx="3" fill="#fff" stroke="#3a2420" stroke-width="1.2"/><circle cx="34" cy="15" r="3.4" fill="#fff" stroke="#3a2420" stroke-width="1.2"/></svg>';
 function xmas(el,on){$(el).hidden=!on}
+// bandeau de Noël sur l'accueil + bonnet sur le chaton du titre
+function xmasHome(el){const on=isXmas();xmas(el,on);for(const h of document.querySelectorAll('.heroCat')){const has=h.querySelector('.hat');if(on&&!has)h.insertAdjacentHTML('beforeend',HAT);if(!on&&has)has.remove()}}
 function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen('r:'+id);xmas('eXmas',isXmas());
   if(x.opp){const v=verdict(x);$('eTitle').textContent=v==='w'?'Victoire !':v==='l'?`${nm(x.oid)} gagne`:'Égalité parfaite';
     $('eBars').innerHTML=bars([['Toi',x.mine],[nm(x.oid),x.opp]]);
@@ -426,7 +430,7 @@ const netErr=e=>e&&e.status?(/complet/.test(e.message)?"Ce duel est déjà compl
 function saveRooms(){store.set('rooms',rooms)}
 let invite=null; // {room, players:[{id,name}]}
 function jErr(t){const e=$('jErr');e.textContent=t||'';e.classList.toggle('hidden',!t)}
-function renderJoin(){
+function renderJoin(){xmasHome('jXmas');
   $('installCard').hidden=!(isIOS&&!standalone);
   $('installNote').textContent=invite?"Ton invitation est gardée : dans le jeu installé, tu arriveras directement dans le duel.":"C'est dans le jeu installé que les notifications marchent.";
   if(!$('jName').value)$('jName').value=store.get('name','');

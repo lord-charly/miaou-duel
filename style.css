@@ -168,3 +168,6 @@ table.best td{padding:10px 4px;font-size:14px}
 #resultModal .xmas{margin:0 0 6px}
 #mCat{position:relative;width:96px;height:96px;margin:0 auto}
 #mCat svg.hat{position:absolute;width:62px;height:auto;left:24px;top:-14px;transform:rotate(14deg)}
+
+.heroCat{position:relative;display:inline-block;width:84px;height:84px;flex:none}
+.heroCat svg.hat{position:absolute;width:54px;height:auto;left:22px;top:-12px;transform:rotate(14deg)}
