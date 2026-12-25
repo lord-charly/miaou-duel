@@ -159,3 +159,12 @@ table.best td{padding:10px 4px;font-size:14px}
 .mrow strong{font:800 28px/1 "Baloo 2",sans-serif;font-variant-numeric:tabular-nums}
 .mrow.best{background:var(--acc);color:#fff}.mrow.best small{color:rgba(255,255,255,.85)}
 @media(prefers-reduced-motion:no-preference){#resultModal.win #mCat svg{animation:hop .6s ease 2}@keyframes hop{40%{transform:translateY(-14px) rotate(-6deg)}}}
+
+.xmas{position:relative;overflow:hidden;margin:10px 0 6px;padding:12px 14px;border-radius:18px;text-align:center;color:#fff;
+  background:radial-gradient(circle at 5% 22%,rgba(255,255,255,.9) 0 1.8px,transparent 2.8px),radial-gradient(circle at 95% 25%,rgba(255,255,255,.9) 0 1.8px,transparent 2.8px),radial-gradient(circle at 7% 80%,rgba(255,255,255,.8) 0 1.4px,transparent 2.4px),radial-gradient(circle at 93% 82%,rgba(255,255,255,.9) 0 1.4px,transparent 2.4px),linear-gradient(135deg,#c62f2f,#1f7a4c)}
+.xmas[hidden]{display:none}
+.xmas b{display:block;font:800 28px/1.1 "Baloo 2",sans-serif}
+.xmas span{font-size:14px;font-weight:700;opacity:.95}
+#resultModal .xmas{margin:0 0 6px}
+#mCat{position:relative;width:96px;height:96px;margin:0 auto}
+#mCat svg.hat{position:absolute;width:62px;height:auto;left:24px;top:-14px;transform:rotate(14deg)}

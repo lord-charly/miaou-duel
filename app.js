@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='32';
+const VERSION='33';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -314,7 +314,7 @@ async function flush(){if(!rooms.length)return;const p=store.get('pending',[]);i
 
 async function finish(){
   const mine={t:S.t,m:S.m,h:S.h};
-  if(!S.duelId){endId=null;$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',mine]]);
+  if(!S.duelId){endId=null;xmas('eXmas',false);$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',mine]]);
     $('eTxt').textContent=`Ton score : ${fs(mine)} (${detail(mine)}).`;
     if(S.daily){const b=store.get('dailyBest',{});if(!b[S.daily]||score(mine)<score(b[S.daily]))b[S.daily]=mine;store.set('dailyBest',b)}
     lastSoloD=S.d;$('again').textContent='Nouvelle partie';show('end');return}
@@ -347,11 +347,16 @@ function nextPopup(){const id=popQueue.shift();if(!id){popOpen=null;return}
   const sa=score(x.mine),sb=score(x.opp);
   $('mRows').innerHTML=row(me,sa<=sb)+row(op,sb<=sa);
   $('mAgain').dataset.room=x.room||'';$('mAgain').dataset.d=x.d;
+  const xm=isXmas();xmas('mXmas',xm);if(xm)$('mCat').insertAdjacentHTML('beforeend',HAT);
   $('resultModal').hidden=false;try{navigator.vibrate?.(v==='w'?[60,40,60,40,120]:80)}catch(e){}}
 $('mClose').onclick=()=>{$('resultModal').hidden=true;popOpen=null;nextPopup()};
 $('mAgain').onclick=()=>{const room=$('mAgain').dataset.room;$('resultModal').hidden=true;popOpen=null;popQueue=[];if(room&&roomPlayer(room))newDuel(room,+$('mAgain').dataset.d||0)};
 
-function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen('r:'+id);
+// message de Noël : uniquement pour les duels terminés le 25 décembre 2026 (date du téléphone)
+const isXmas=()=>{const d=new Date();return d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()===25};
+const HAT='<svg class="hat" viewBox="0 0 40 24" aria-hidden="true"><path d="M6 20 Q14 2 30 4 Q36 6 34 14 L30 12 Q28 8 22 9 Q16 12 14 20 Z" fill="#e23b3b" stroke="#3a2420" stroke-width="1.2" stroke-linejoin="round"/><rect x="3" y="17" width="26" height="6" rx="3" fill="#fff" stroke="#3a2420" stroke-width="1.2"/><circle cx="34" cy="15" r="3.4" fill="#fff" stroke="#3a2420" stroke-width="1.2"/></svg>';
+function xmas(el,on){$(el).hidden=!on}
+function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen('r:'+id);xmas('eXmas',isXmas());
   if(x.opp){const v=verdict(x);$('eTitle').textContent=v==='w'?'Victoire !':v==='l'?`${nm(x.oid)} gagne`:'Égalité parfaite';
     $('eBars').innerHTML=bars([['Toi',x.mine],[nm(x.oid),x.opp]]);
     $('eTxt').textContent=`Toi : ${detail(x.mine)}. ${nm(x.oid)} : ${detail(x.opp)}.`}
