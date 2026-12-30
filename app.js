@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='37';
+const VERSION='38';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -266,7 +266,7 @@ const opponentOf=room=>(roomPlayers.get(room)||[]).find(p=>!isMe(p.id));
 function renderHome(){xmasHome('hXmas');
   const sg=games().solo;$('resumeCard').hidden=!sg;if(sg)$('resumeTxt').textContent=`${NAMES_D[sg.d]} · ${fmt(sg.t)} · ${sg.m} erreur${sg.m>1?'s':''}`;
   $('hello').textContent=profile?.name?`Coucou ${profile.name} !`:'Puzzle de chats, en duel à distance';
-  $('meName').textContent=profile?.name||'';
+  $('meName').textContent=profile?.name||'';$('appVersion').textContent=VERSION;
   renderPush();
   const L=all(),seen=store.get('seen',{}),g=games();
   // adversaires
@@ -516,14 +516,18 @@ async function ensurePush(force){if(!CFG.vapidPublicKey||!canPush||!rooms.length
 $('pushTest').onclick=async()=>{const b=$('pushTest');b.disabled=true;
   try{if(Notification.permission==='denied'){toast('Les notifications sont bloquées : Réglages de l\'iPhone → Notifications → Miaou Duel → Autoriser.');return}
     if(Notification.permission!=='granted'){toast("Active d'abord les notifications (carte en haut de l'accueil).");return}
-    const r=rooms.find(x=>opponentOf(x.room))||rooms[0];if(!r){toast("Invite d'abord quelqu'un : les notifications passent par tes duels.");return}
+    const list=rooms.filter(x=>opponentOf(x.room));if(!list.length&&rooms[0])list.push(rooms[0]);if(!list.length){toast("Invite d'abord quelqu'un : les notifications passent par tes duels.");return}
     if(!await ensurePush(true)){toast("Ton téléphone refuse l'abonnement aux notifications"+(pushErr?` (${pushErr})`:'')+". Ferme le jeu, rouvre-le depuis l'icône et réessaie.");return}
-    const res=await fetch(`${CFG.supabaseUrl}/functions/v1/notify`,{method:'POST',headers:headers(),body:JSON.stringify({room:r.room,player:r.player,test:true})});
-    const j=await res.json().catch(()=>({}));
-    if(!res.ok)toast("Le serveur des notifications ne répond pas ("+res.status+"). Vérifie la fonction notify dans Supabase (et que « Verify JWT » est désactivé).");
-    else if(j.sent>0)toast("Notification envoyée ! Si rien n'arrive, vérifie Réglages → Notifications → Miaou Duel, et qu'un mode Concentration ne les bloque pas.");
-    else if(j.subscriptions>0)toast("L'envoi vers Apple a échoué. Vérifie les clés VAPID dans les secrets de la fonction notify (Supabase).");
-    else toast("Le serveur n'a trouvé aucun abonnement pour ce téléphone. Réessaie dans un instant.")}
+    // on vérifie chaque duel : le serveur dit combien d'abonnements il a pour toi dans ce duel, et en envoie un test
+    let ok=0,sent=0,fail=null;
+    for(const r of list){const res=await fetch(`${CFG.supabaseUrl}/functions/v1/notify`,{method:'POST',headers:headers(),body:JSON.stringify({room:r.room,player:r.player,test:true})});
+      const j=await res.json().catch(()=>({}));if(!res.ok){fail=res.status;break}if(j.subscriptions>0)ok++;if(j.sent>0)sent++}
+    const n=list.length;
+    if(fail)toast("Le serveur des notifications ne répond pas ("+fail+"). Vérifie la fonction notify dans Supabase (et que « Verify JWT » est désactivé).");
+    else if(ok===n&&sent>0)toast(`Tout est bon pour tes ${n} duel${n>1?'s':''} : notification envoyée ! Si rien n'arrive, vérifie Réglages → Notifications → Miaou Duel et les modes Concentration.`);
+    else if(ok===n)toast("Tes abonnements sont bien enregistrés, mais l'envoi vers Apple a échoué. Vérifie les clés VAPID dans les secrets de la fonction notify (Supabase).");
+    else if(ok>0)toast(`Seulement ${ok} duel${ok>1?'s':''} sur ${n} ont ton abonnement : le correctif SQL des abonnements n'est pas encore appliqué dans Supabase.`);
+    else toast(`Aucun de tes ${n} duel${n>1?'s':''} n'a ton abonnement côté serveur. Vérifie que le correctif SQL des abonnements a bien été lancé dans Supabase, puis réessaie.`)}
   catch(e){toast("Impossible de tester : pas de réseau ?")}
   finally{b.disabled=false}};
 $('pushBtn').onclick=async()=>{try{
