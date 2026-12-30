@@ -31,10 +31,11 @@ create table if not exists mdk_results (
 );
 
 create table if not exists mdk_subs (
-  endpoint text primary key,
+  endpoint text not null,
   player uuid not null references mdk_players(id) on delete cascade,
   sub jsonb not null,
-  at timestamptz not null default now()
+  at timestamptz not null default now(),
+  primary key (endpoint, player)
 );
 create index if not exists mdk_subs_player on mdk_subs(player);
 
@@ -115,15 +116,6 @@ begin
   on conflict (duel, player) do nothing;
 end $$;
 
-create or replace function mdk_subscribe(p_room text, p_player uuid, p_sub jsonb) returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  perform mdk_check(p_room, p_player);
-  if coalesce(p_sub->>'endpoint', '') !~ '^https://' then raise exception 'abonnement invalide'; end if;
-  insert into mdk_subs(endpoint, player, sub) values (p_sub->>'endpoint', p_player, p_sub)
-  on conflict (endpoint) do update set player = excluded.player, sub = excluded.sub, at = now();
-end $$;
-
 revoke all on function mdk_check(text, uuid) from public, anon, authenticated;
 grant execute on function mdk_room(text), mdk_join(text, text, uuid), mdk_state(text, uuid),
   mdk_new_duel(text, uuid, bigint, int), mdk_result(text, uuid, uuid, int, int, int),
@@ -138,3 +130,16 @@ grant select, delete on mdk_subs to service_role;
 -- Niveau « Super difficile » (d = 3) : à lancer une fois sur une base déjà créée.
 alter table mdk_duels drop constraint if exists mdk_duels_d_check;
 alter table mdk_duels add constraint mdk_duels_d_check check (d between 0 and 3);
+
+
+alter table mdk_subs drop constraint if exists mdk_subs_pkey;
+alter table mdk_subs add constraint mdk_subs_pkey primary key (endpoint, player);
+
+create or replace function mdk_subscribe(p_room text, p_player uuid, p_sub jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform mdk_check(p_room, p_player);
+  if coalesce(p_sub->>'endpoint', '') !~ '^https://' then raise exception 'abonnement invalide'; end if;
+  insert into mdk_subs(endpoint, player, sub) values (p_sub->>'endpoint', p_player, p_sub)
+  on conflict (endpoint, player) do update set sub = excluded.sub, at = now();
+end $$;

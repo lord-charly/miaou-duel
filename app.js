@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='36';
+const VERSION='37';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -516,7 +516,7 @@ async function ensurePush(force){if(!CFG.vapidPublicKey||!canPush||!rooms.length
 $('pushTest').onclick=async()=>{const b=$('pushTest');b.disabled=true;
   try{if(Notification.permission==='denied'){toast('Les notifications sont bloquées : Réglages de l\'iPhone → Notifications → Miaou Duel → Autoriser.');return}
     if(Notification.permission!=='granted'){toast("Active d'abord les notifications (carte en haut de l'accueil).");return}
-    const r=rooms[0];if(!r){toast("Invite d'abord quelqu'un : les notifications passent par tes duels.");return}
+    const r=rooms.find(x=>opponentOf(x.room))||rooms[0];if(!r){toast("Invite d'abord quelqu'un : les notifications passent par tes duels.");return}
     if(!await ensurePush(true)){toast("Ton téléphone refuse l'abonnement aux notifications"+(pushErr?` (${pushErr})`:'')+". Ferme le jeu, rouvre-le depuis l'icône et réessaie.");return}
     const res=await fetch(`${CFG.supabaseUrl}/functions/v1/notify`,{method:'POST',headers:headers(),body:JSON.stringify({room:r.room,player:r.player,test:true})});
     const j=await res.json().catch(()=>({}));
