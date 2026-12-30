@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='41';
+const VERSION='42';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -149,7 +149,7 @@ let profile=store.get('profile',null);           // {name}
 let rooms=store.get('rooms',null);                // [{room, player, invited?, at?}]
 if(!Array.isArray(rooms)){const old=store.get('me',null);rooms=old&&old.room?[{room:old.room,player:old.player}]:[];store.set('rooms',rooms)}
 if(!profile&&rooms.length){profile={name:store.get('name','')||''};store.set('profile',profile)}
-let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home', recent=new Map(), updateReady=false, pushLost=false, pushErr='';
+let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home', recent=new Map(), bonus={}, updateReady=false, pushLost=false, pushErr='';
 
 function setDiff(d){diff=d;store.set('diff',d);for(const b of $('diffSeg').children)b.setAttribute('aria-pressed',b.dataset.d==d)}
 setDiff(diff);
@@ -272,7 +272,7 @@ function renderHome(){xmasHome('hXmas');
   // adversaires
   // un même adversaire peut avoir plusieurs salons (plusieurs liens ouverts) : on les regroupe par prénom
   const per0=rooms.map(r=>{const o=opponentOf(r.room);const D=L.filter(x=>x.room===r.room&&x.mine&&x.opp);
-    return{r,o,w:D.filter(x=>verdict(x)==='w').length,l:D.filter(x=>verdict(x)==='l').length,last:Math.max(r.at||0,...L.filter(x=>x.room===r.room).map(x=>x.at))}});
+    return{r,o,w:D.filter(x=>verdict(x)==='w').length+(bonus[r.player]||0),l:D.filter(x=>verdict(x)==='l').length+(o?bonus[o.id]||0:0),last:Math.max(r.at||0,...L.filter(x=>x.room===r.room).map(x=>x.at))}});
   const grp=new Map();const opps=[];
   for(const e of per0){if(!e.o){opps.push(e);continue}const k=normName(e.o.name)||e.o.id;
     if(!grp.has(k)){const g={...e};grp.set(k,g);opps.push(g)}else{const g=grp.get(k);g.w+=e.w;g.l+=e.l;if(e.last>g.last){g.r=e.r;g.o=e.o;g.last=e.last}}}
@@ -416,17 +416,18 @@ async function refresh(){if(!rooms.length||busy||!ONLINE)return;busy=true;
     if(gone.length){rooms=rooms.filter(r=>!gone.includes(r.room));saveRooms()}
     const ok=res.filter(x=>x.st);
     if(!ok.length&&res.some(x=>x.e&&!gone.includes(x.r.room)))throw new Error('net');
-    const nN={},nP=new Map(),nD=new Map(),nR=new Map();
+    const nN={},nP=new Map(),nD=new Map(),nR=new Map(),nB={};
     for(const {r,st} of ok){const ps=[];
       for(const p of st.players||[])if(p&&typeof p.id==='string'){const n=String(p.name||'').slice(0,16);nN[p.id]=n;ps.push({id:p.id,name:n})}
       nP.set(r.room,ps);
+      for(const x of st.bonus||[])if(x&&typeof x.player==='string')nB[x.player]=(nB[x.player]||0)+(+x.points||0);
       for(const d of st.duels||[])if(d&&typeof d.id==='string')nD.set(d.id,{room:r.room,s:+d.seed,d:+d.d,by:d.by,at:+d.at});
       for(const x of st.results||[])if(x&&typeof x.duel==='string')nR.set(x.duel+'_'+x.player,{duel:x.duel,u:x.player,t:x.t,m:x.m,h:x.h,at:+x.at})}
     for(const r of store.get('pending',[])){if(!r)continue;const u=r.u||rooms.find(x=>x.room===(r.room||nD.get(r.duel)?.room))?.player;if(u&&!nR.has(r.duel+'_'+u))nR.set(r.duel+'_'+u,{...r,u})}
     // les salons d'un autre téléphone gardés ici quand le réseau manque
     for(const {r,e} of res)if(e&&!gone.includes(r.room)){nP.set(r.room,roomPlayers.get(r.room)||[]);for(const [id,d] of duels)if(d.room===r.room)nD.set(id,d)}
     for(const [id,d] of recent){if(nD.has(id)||Date.now()-d.at>10*60*1000)recent.delete(id);else nD.set(id,d)}
-    names=nN;roomPlayers=nP;duels=nD;results=nR;loaded=true;
+    names=nN;roomPlayers=nP;duels=nD;results=nR;bonus=nB;loaded=true;
     if(profile&&!profile.name){const n=names[rooms[0]?.player];if(n){profile.name=n;store.set('profile',profile)}}
     setNet(res.some(x=>x.e&&!gone.includes(x.r.room))?"Une partie de tes duels n'a pas pu être mise à jour.":'');
     if(visible('home'))renderHome();
