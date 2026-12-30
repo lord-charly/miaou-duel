@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='40';
+const VERSION='41';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -270,8 +270,13 @@ function renderHome(){xmasHome('hXmas');
   renderPush();
   const L=all(),seen=store.get('seen',{}),g=games();
   // adversaires
-  const opps=rooms.map(r=>{const o=opponentOf(r.room);const D=L.filter(x=>x.room===r.room&&x.mine&&x.opp);
-    return{r,o,w:D.filter(x=>verdict(x)==='w').length,l:D.filter(x=>verdict(x)==='l').length,last:Math.max(r.at||0,...L.filter(x=>x.room===r.room).map(x=>x.at))}}).sort((a,b)=>(!!b.o-!!a.o)||b.last-a.last);
+  // un même adversaire peut avoir plusieurs salons (plusieurs liens ouverts) : on les regroupe par prénom
+  const per0=rooms.map(r=>{const o=opponentOf(r.room);const D=L.filter(x=>x.room===r.room&&x.mine&&x.opp);
+    return{r,o,w:D.filter(x=>verdict(x)==='w').length,l:D.filter(x=>verdict(x)==='l').length,last:Math.max(r.at||0,...L.filter(x=>x.room===r.room).map(x=>x.at))}});
+  const grp=new Map();const opps=[];
+  for(const e of per0){if(!e.o){opps.push(e);continue}const k=normName(e.o.name)||e.o.id;
+    if(!grp.has(k)){const g={...e};grp.set(k,g);opps.push(g)}else{const g=grp.get(k);g.w+=e.w;g.l+=e.l;if(e.last>g.last){g.r=e.r;g.o=e.o;g.last=e.last}}}
+  opps.sort((a,b)=>(!!b.o-!!a.o)||b.last-a.last);
   $('opps').innerHTML=opps.length?opps.map(({r,o,w,l})=>o
     ?`<div class="it opp"><span><b>${esc(o.name||'Ton adversaire')}</b><small>Toi ${w} – ${l} ${esc(o.name||'')}</small></span><button class="pri sm" data-duel="${esc(r.room)}">Défier</button></div>`
     :`<div class="it opp e"><span><b>${esc(r.invited||'Invitation envoyée')}</b><small>${r.invited?"n'a pas encore ouvert ton lien":"personne ne l'a encore ouverte"}</small></span><span class="row nowrap"><button class="ghost sm" data-resend="${esc(r.room)}">Renvoyer</button><button class="ghost sm" data-cancel="${esc(r.room)}" aria-label="Annuler l'invitation">✕</button></span></div>`).join('')
@@ -286,7 +291,7 @@ function renderHome(){xmasHome('hXmas');
   // meilleurs scores par niveau : toi et chacun de tes adversaires (sur vos duels)
   const B=new Map([['me',{name:'Toi',b:[null,null,null,null],n:0}]]);
   const add=(k,name,d,r)=>{if(!B.has(k))B.set(k,{name,b:[null,null,null,null],n:0});const e=B.get(k);e.n++;if(!e.b[d]||score(r)<score(e.b[d]))e.b[d]=r};
-  for(const x of L){if(x.mine)add('me','Toi',x.d,x.mine);if(x.opp&&x.oid)add(x.oid,nm(x.oid),x.d,x.opp)}
+  for(const x of L){if(x.mine)add('me','Toi',x.d,x.mine);if(x.opp&&x.oid)add('o:'+(normName(nm(x.oid))||x.oid),nm(x.oid),x.d,x.opp)}
   const rowsB=[...B.values()].filter(e=>e.n);
   $('bestCard').hidden=!rowsB.length;
   const top=[0,1,2,3].map(d=>Math.min(...rowsB.map(e=>e.b[d]?score(e.b[d]):Infinity)));
