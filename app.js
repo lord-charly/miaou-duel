@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='38';
+const VERSION='39';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -149,7 +149,7 @@ let profile=store.get('profile',null);           // {name}
 let rooms=store.get('rooms',null);                // [{room, player, invited?, at?}]
 if(!Array.isArray(rooms)){const old=store.get('me',null);rooms=old&&old.room?[{room:old.room,player:old.player}]:[];store.set('rooms',rooms)}
 if(!profile&&rooms.length){profile={name:store.get('name','')||''};store.set('profile',profile)}
-let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home', updateReady=false, pushLost=false, pushErr='';
+let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home', recent=new Map(), updateReady=false, pushLost=false, pushErr='';
 
 function setDiff(d){diff=d;store.set('diff',d);for(const b of $('diffSeg').children)b.setAttribute('aria-pressed',b.dataset.d==d)}
 setDiff(diff);
@@ -171,12 +171,12 @@ async function rpc(fn,args){
   return body}
 
 /* ---------- game ---------- */
-function start(seed,d,duelId,daily){
+function start(seed,d,duelId,daily,room){
   // les grandes grilles prennent un peu de temps à fabriquer : on prévient d'abord
-  if(SIZES[d]>=10&&!start.ready){$('prep').hidden=false;setTimeout(()=>{start.ready=true;try{start(seed,d,duelId,daily)}finally{start.ready=false;$('prep').hidden=true}},50);return}
+  if(SIZES[d]>=10&&!start.ready){$('prep').hidden=false;setTimeout(()=>{start.ready=true;try{start(seed,d,duelId,daily,room)}finally{start.ready=false;$('prep').hidden=true}},50);return}
   const {N,sol,reg,giv}=make(seed,d);
   const mark=Array(N*N).fill(0);for(const i of giv)mark[i]=2;
-  S={v:2,seed,d,duelId:duelId||null,daily:daily||null,N,sol,reg,giv,mark,m:0,h:0,t:0,undo:[],done:false,hinted:[]};
+  S={v:2,seed,d,duelId:duelId||null,room:room||(duelId&&duels.get(duelId)?.room)||null,daily:daily||null,N,sol,reg,giv,mark,m:0,h:0,t:0,undo:[],done:false,hinted:[]};
   save();openGame();
 }
 function games(){return store.get('games2',{})}
@@ -303,24 +303,27 @@ $('opps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
   else if(b.dataset.cancel){rooms=rooms.filter(x=>x.room!==b.dataset.cancel);saveRooms();renderHome()}});
 
 function play(id){const x=info(id);if(!x)return;if(x.mine)return showResult(id);
-  markSeen('c:'+id);const g=games()[id];if(g){S=g;openGame()}else start(x.s,x.d,id)}
+  markSeen('c:'+id);const g=games()[id];if(g){S=g;openGame()}else start(x.s,x.d,id,null,x.room)}
 
 let creating=false;
 // d : niveau voulu (par défaut celui choisi sur l'accueil ; une revanche garde le niveau de la partie)
 async function newDuel(room,d=diff){const player=roomPlayer(room);if(!player||creating)return;creating=true;
   const seed=newSeed();
   try{const id=await rpc('mdk_new_duel',{p_room:room,p_player:player,p_seed:seed,p_d:d});
-    duels.set(id,{room,s:seed,d,by:player,at:Date.now()});start(seed,d,id)}
+    duels.set(id,{room,s:seed,d,by:player,at:Date.now()});recent.set(id,duels.get(id));start(seed,d,id,null,room)}
   catch(e){toast(e.status?"Le duel a été refusé : "+e.message:"Pas de connexion. Réessaie quand tu as du réseau.")}
   finally{creating=false}}
 
 function notifyOthers(room,player,duel){if(!ONLINE)return;
   fetch(`${CFG.supabaseUrl}/functions/v1/notify`,{method:'POST',headers:headers(),body:JSON.stringify({room,player,duel})}).catch(()=>{})}
-async function sendResult(r){const room=r.room||duels.get(r.duel)?.room;if(!room)return false;
-  try{await rpc('mdk_result',{p_room:room,p_player:r.u,p_duel:r.duel,p_t:r.t,p_m:r.m,p_h:r.h});notifyOthers(room,r.u,r.duel);return true}
-  catch(e){return !!e.status&&e.status<500&&/introuvable|inconnu/.test(e.message)?true:false}} // perdu côté serveur : on n'insiste pas
-async function flush(){if(!rooms.length)return;const p=store.get('pending',[]);if(!p.length)return;const left=[];
-  for(const r of p)if(!await sendResult(r))left.push(r);store.set('pending',left);if(left.length<p.length)refresh()}
+async function sendResult(r){const room=r.room||duels.get(r.duel)?.room;const u=r.u||roomPlayer(room);if(!room||!u)return false;r.room=room;r.u=u;
+  try{await rpc('mdk_result',{p_room:room,p_player:u,p_duel:r.duel,p_t:r.t,p_m:r.m,p_h:r.h});notifyOthers(room,u,r.duel);return true}
+  catch(e){return !!e.status&&e.status<500&&/introuvable/.test(e.message)}} // seul un duel supprimé fait abandonner le résultat
+let sending=0;
+const pendingDel=r=>store.set('pending',store.get('pending',[]).filter(x=>!(x.duel===r.duel&&x.at===r.at)));
+async function flush(){if(!rooms.length||sending)return;const p=store.get('pending',[]);if(!p.length)return;sending++;let sent=0;
+  try{for(const r of p)if(await sendResult(r)){pendingDel(r);sent++}}finally{sending--}
+  if(sent)refresh();applyUpdate()}
 
 async function finish(){
   const mine={t:S.t,m:S.m,h:S.h};
@@ -328,12 +331,15 @@ async function finish(){
     $('eTxt').textContent=`Ton score : ${fs(mine)} (${detail(mine)}).`;
     if(S.daily){const b=store.get('dailyBest',{});if(!b[S.daily]||score(mine)<score(b[S.daily]))b[S.daily]=mine;store.set('dailyBest',b)}
     lastSoloD=S.d;$('again').textContent='Nouvelle partie';show('end');return}
-  const room=duels.get(S.duelId)?.room,u=roomPlayer(room);
+  const room=S.room||duels.get(S.duelId)?.room||null,u=roomPlayer(room)||null;
   const r={duel:S.duelId,room,u,t:mine.t,m:mine.m,h:mine.h,at:Date.now()};
-  results.set(S.duelId+'_'+u,r);markSeen('r:'+S.duelId);
-  showResult(S.duelId);resultPopups();
-  if(!await sendResult(r)){store.set('pending',[...store.get('pending',[]),r]);toast("Résultat gardé sur ce téléphone, il partira dès que le réseau revient.")}
-  else refresh()
+  // le résultat est d'abord gardé sur le téléphone : il ne peut plus se perdre (rechargement, réseau coupé…)
+  store.set('pending',[...store.get('pending',[]),r]);sending++;
+  try{if(u)results.set(S.duelId+'_'+u,r);markSeen('r:'+S.duelId);
+    showResult(S.duelId);resultPopups();
+    if(await sendResult(r)){pendingDel(r);refresh()}
+    else toast("Résultat gardé sur ce téléphone, il partira dès que le réseau revient.")}
+  finally{sending--;applyUpdate()}
 }
 function bars(rows){const mx=Math.max(1,...rows.map(r=>score(r[1])));
   return rows.map(([n,x],i)=>`<div class="bar${i?' o':''}"><span>${esc(n)}</span><div><i style="width:${Math.max(6,score(x)/mx*100)}%"></i></div><b>${fs(x)}</b></div>`).join('')}
@@ -411,9 +417,10 @@ async function refresh(){if(!rooms.length||busy||!ONLINE)return;busy=true;
       nP.set(r.room,ps);
       for(const d of st.duels||[])if(d&&typeof d.id==='string')nD.set(d.id,{room:r.room,s:+d.seed,d:+d.d,by:d.by,at:+d.at});
       for(const x of st.results||[])if(x&&typeof x.duel==='string')nR.set(x.duel+'_'+x.player,{duel:x.duel,u:x.player,t:x.t,m:x.m,h:x.h,at:+x.at})}
-    for(const r of store.get('pending',[]))if(r&&!nR.has(r.duel+'_'+r.u))nR.set(r.duel+'_'+r.u,r);
+    for(const r of store.get('pending',[])){if(!r)continue;const u=r.u||rooms.find(x=>x.room===(r.room||nD.get(r.duel)?.room))?.player;if(u&&!nR.has(r.duel+'_'+u))nR.set(r.duel+'_'+u,{...r,u})}
     // les salons d'un autre téléphone gardés ici quand le réseau manque
     for(const {r,e} of res)if(e&&!gone.includes(r.room)){nP.set(r.room,roomPlayers.get(r.room)||[]);for(const [id,d] of duels)if(d.room===r.room)nD.set(id,d)}
+    for(const [id,d] of recent){if(nD.has(id)||Date.now()-d.at>10*60*1000)recent.delete(id);else nD.set(id,d)}
     names=nN;roomPlayers=nP;duels=nD;results=nR;loaded=true;
     if(profile&&!profile.name){const n=names[rooms[0]?.player];if(n){profile.name=n;store.set('profile',profile)}}
     setNet(res.some(x=>x.e&&!gone.includes(x.r.room))?"Une partie de tes duels n'a pas pu être mise à jour.":'');
@@ -539,7 +546,7 @@ $('pushBtn').onclick=async()=>{try{
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 // nouvelle version téléchargée en arrière-plan : on recharge dès qu'on n'est pas en pleine partie
-function applyUpdate(){if(updateReady&&!visible('game')&&$('resultModal').hidden)location.reload()}
+function applyUpdate(){if(updateReady&&!sending&&!visible('game')&&$('resultModal').hidden)location.reload()}
 navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data==='refresh')refresh();if(e.data==='update'){updateReady=true;applyUpdate()}});
 
 /* ---------- boot ---------- */
