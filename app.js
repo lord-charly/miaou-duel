@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='39';
+const VERSION='40';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -546,10 +546,17 @@ $('pushBtn').onclick=async()=>{try{
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 // nouvelle version téléchargée en arrière-plan : on recharge dès qu'on n'est pas en pleine partie
-function applyUpdate(){if(updateReady&&!sending&&!visible('game')&&$('resultModal').hidden)location.reload()}
+function applyUpdate(){if(updateReady&&!sending&&!visible('game')&&$('resultModal').hidden){try{sessionStorage.setItem('miaou.updated','1')}catch(e){}location.reload()}}
+// vérifie les mises à jour sans avoir à fermer l'appli : au retour sur l'appli et toutes les 15 minutes
+let lastCheck=0;
+function checkForUpdate(){if(Date.now()-lastCheck<60*1000)return;lastCheck=Date.now();
+  try{navigator.serviceWorker?.controller?.postMessage('check');navigator.serviceWorker?.getRegistration?.().then(r=>r&&r.update()).catch(()=>{})}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkForUpdate()});
+setInterval(()=>{if(!document.hidden)checkForUpdate()},15*60*1000);
 navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data==='refresh')refresh();if(e.data==='update'){updateReady=true;applyUpdate()}});
 
 /* ---------- boot ---------- */
+try{if(sessionStorage.getItem('miaou.updated')){sessionStorage.removeItem('miaou.updated');setTimeout(()=>toast(`Miaou Duel est à jour (version ${VERSION}) !`),600)}}catch(e){}
 {const q=new URLSearchParams(location.search);const d=q.get('duel');
  try{goHome()}catch(e){for(const x of document.querySelectorAll('main>section'))x.classList.add('hidden');(document.getElementById(profile?'home':'join')||document.querySelector('main>section'))?.classList.remove('hidden')}
  const sal=normRoom(q.get('salon')||''),ami=(q.get('ami')||'').trim().slice(0,16);

@@ -1,6 +1,6 @@
 // Service worker : ouverture instantanée, jeu hors ligne, mises à jour en arrière-plan, notifications.
-const CACHE = 'miaou-v39';
-const SHELL = ['./', 'style.css?v=39', 'app.js?v=39', 'config.js?v=39', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'miaou-v40';
+const SHELL = ['./', 'style.css?v=40', 'app.js?v=40', 'config.js?v=40', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -11,26 +11,34 @@ self.addEventListener('activate', e => {
 
 const versionOf = html => (html.match(/name="miaou-version" content="(\d+)"/) || [])[1];
 
+// Vérifie s'il existe une version plus récente ; si oui, télécharge ses fichiers puis prévient la page.
+async function checkUpdate(old) {
+  const cache = await caches.open(CACHE);
+  if (old === undefined) { const c = await cache.match('./'); old = c ? versionOf(await c.text()) : null; }
+  const r = await fetch(new URL('./', self.registration.scope).href, {cache: 'no-cache'});
+  if (!r.ok) return r;
+  const html = await r.clone().text();
+  await cache.put('./', r.clone());
+  if (old && versionOf(html) && versionOf(html) !== old) {
+    const urls = [...html.matchAll(/(?:href|src)="([^"]+\?v=\d+)"/g)].map(m => m[1]);
+    await Promise.all(urls.map(u => fetch(u).then(x => x.ok && cache.put(u, x)).catch(() => {})));
+    for (const c of await self.clients.matchAll({type: 'window'})) c.postMessage('update');
+  }
+  return r;
+}
+
 // La page : on affiche tout de suite la copie gardée, et on vérifie en même temps s'il existe une version plus récente.
 async function page(e) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match('./');
   const old = cached ? versionOf(await cached.clone().text()) : null; // lu avant d'afficher la copie
-  const fresh = fetch(e.request.url.split('?')[0], {cache: 'no-cache'}).then(async r => {
-    if (!r.ok) return r;
-    const html = await r.clone().text();
-    await cache.put('./', r.clone());
-    if (cached && versionOf(html) && versionOf(html) !== old) {
-      // nouvelle version : on télécharge ses fichiers, puis on prévient la page qu'elle peut se recharger
-      const urls = [...html.matchAll(/(?:href|src)="([^"]+\?v=\d+)"/g)].map(m => m[1]);
-      await Promise.all(urls.map(u => fetch(u).then(x => x.ok && cache.put(u, x)).catch(() => {})));
-      for (const c of await self.clients.matchAll({type: 'window'})) c.postMessage('update');
-    }
-    return r;
-  }).catch(() => null);
+  const fresh = checkUpdate(old).catch(() => null);
   if (cached) { e.waitUntil(fresh); return cached; }
   return (await fresh) || new Response('Hors ligne', {status: 503});
 }
+
+// La page peut demander une vérification (quand on revient sur l'appli, ou toutes les 15 minutes)
+self.addEventListener('message', e => { if (e.data === 'check') e.waitUntil(checkUpdate().catch(() => {})); });
 
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
