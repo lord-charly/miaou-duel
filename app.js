@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='35';
+const VERSION='36';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -149,7 +149,7 @@ let profile=store.get('profile',null);           // {name}
 let rooms=store.get('rooms',null);                // [{room, player, invited?, at?}]
 if(!Array.isArray(rooms)){const old=store.get('me',null);rooms=old&&old.room?[{room:old.room,player:old.player}]:[];store.set('rooms',rooms)}
 if(!profile&&rooms.length){profile={name:store.get('name','')||''};store.set('profile',profile)}
-let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home', updateReady=false;
+let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home', updateReady=false, pushLost=false, pushErr='';
 
 function setDiff(d){diff=d;store.set('diff',d);for(const b of $('diffSeg').children)b.setAttribute('aria-pressed',b.dataset.d==d)}
 setDiff(diff);
@@ -496,33 +496,40 @@ function renderPush(){const box=$('pushBox'),t=$('pushTxt'),b=$('pushBtn'),st=$(
   else if(isIOS&&!standalone){msg="Pour être prévenu·e quand on te défie, installe le jeu : touche Partager en bas de Safari, puis « Sur l'écran d'accueil », puis ouvre Miaou Duel depuis l'icône. Tu retrouveras directement tes duels.";show_=true}
   else if(!canPush)msg="Ce navigateur ne sait pas recevoir de notifications. Le jeu te préviendra à l'ouverture.";
   else if(Notification.permission==='denied'){msg="Les notifications sont bloquées. Réactive-les dans Réglages → Notifications → Miaou Duel.";show_=true}
+  else if(Notification.permission==='granted'&&pushLost){msg="Les notifications se sont désactivées sur ce téléphone (ça arrive après certaines mises à jour d'iOS). Touche le bouton pour les réactiver.";show_=true;btn=true}
   else if(Notification.permission==='granted')msg='Notifications activées : tu es prévenu·e quand on te défie ou qu\'on joue ton défi.';
   else{msg="Sois prévenu·e dès qu'on te défie, même quand le jeu est fermé.";show_=true;btn=true}
-  box.hidden=!show_;t.textContent=msg;b.hidden=!btn;st.textContent=msg}
+  box.hidden=!show_;t.textContent=msg;b.hidden=!btn;b.textContent=pushLost?'Réactiver les notifications':'Activer les notifications';st.textContent=msg}
 async function currentSub(){const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapidPublicKey)})}
 async function subscribeRoom(room){try{if(!canPush||!store.get('pushOk',false)||Notification.permission!=='granted')return;const r=rooms.find(x=>x.room===room);if(!r)return;
   const sub=await currentSub();await rpc('mdk_subscribe',{p_room:r.room,p_player:r.player,p_sub:sub.toJSON()})}catch(e){}}
 // à chaque ouverture : si les notifications sont autorisées, on renouvelle l'abonnement pour tous les duels
 let lastEnsure=0;
+// force = appelé après un toucher : on peut (re)créer l'abonnement. Sinon on ne fait que renvoyer l'abonnement existant.
 async function ensurePush(force){if(!CFG.vapidPublicKey||!canPush||!rooms.length)return false;if(Notification.permission!=='granted')return false;
-  if(!force&&Date.now()-lastEnsure<30*60*1000)return true;lastEnsure=Date.now();
-  try{const sub=await currentSub();for(const r of rooms)await rpc('mdk_subscribe',{p_room:r.room,p_player:r.player,p_sub:sub.toJSON()});store.set('pushOk',true);return true}
-  catch(e){lastEnsure=0;return false}}
+  if(!force&&Date.now()-lastEnsure<30*60*1000)return !pushLost;lastEnsure=Date.now();pushErr='';
+  try{const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+    if(!sub){if(!force){pushLost=true;renderPush();return false}sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapidPublicKey)})}
+    for(const r of rooms)await rpc('mdk_subscribe',{p_room:r.room,p_player:r.player,p_sub:sub.toJSON()});
+    store.set('pushOk',true);pushLost=false;renderPush();return true}
+  catch(e){lastEnsure=0;pushErr=e&&e.message||String(e);return false}}
 $('pushTest').onclick=async()=>{const b=$('pushTest');b.disabled=true;
-  try{if(Notification.permission!=='granted'){toast("Active d'abord les notifications (carte en haut de l'accueil).");return}
-    await ensurePush(true);const r=rooms[0];if(!r){toast("Invite d'abord quelqu'un : les notifications passent par tes duels.");return}
+  try{if(Notification.permission==='denied'){toast('Les notifications sont bloquées : Réglages de l\'iPhone → Notifications → Miaou Duel → Autoriser.');return}
+    if(Notification.permission!=='granted'){toast("Active d'abord les notifications (carte en haut de l'accueil).");return}
+    const r=rooms[0];if(!r){toast("Invite d'abord quelqu'un : les notifications passent par tes duels.");return}
+    if(!await ensurePush(true)){toast("Ton téléphone refuse l'abonnement aux notifications"+(pushErr?` (${pushErr})`:'')+". Ferme le jeu, rouvre-le depuis l'icône et réessaie.");return}
     const res=await fetch(`${CFG.supabaseUrl}/functions/v1/notify`,{method:'POST',headers:headers(),body:JSON.stringify({room:r.room,player:r.player,test:true})});
     const j=await res.json().catch(()=>({}));
-    if(!res.ok)toast("Le serveur des notifications n'a pas répondu ("+res.status+"). Vérifie la fonction notify dans Supabase.");
-    else if(j.sent>0)toast('Notification envoyée ! Elle doit arriver dans quelques secondes.');
-    else toast("Aucun abonnement trouvé pour ce téléphone. Ferme et rouvre le jeu depuis l'icône, puis réessaie.")}
+    if(!res.ok)toast("Le serveur des notifications ne répond pas ("+res.status+"). Vérifie la fonction notify dans Supabase (et que « Verify JWT » est désactivé).");
+    else if(j.sent>0)toast("Notification envoyée ! Si rien n'arrive, vérifie Réglages → Notifications → Miaou Duel, et qu'un mode Concentration ne les bloque pas.");
+    else if(j.subscriptions>0)toast("L'envoi vers Apple a échoué. Vérifie les clés VAPID dans les secrets de la fonction notify (Supabase).");
+    else toast("Le serveur n'a trouvé aucun abonnement pour ce téléphone. Réessaie dans un instant.")}
   catch(e){toast("Impossible de tester : pas de réseau ?")}
   finally{b.disabled=false}};
 $('pushBtn').onclick=async()=>{try{
   const perm=await Notification.requestPermission();if(perm!=='granted'){renderPush();return}
-  const sub=await currentSub();
-  for(const r of rooms)await rpc('mdk_subscribe',{p_room:r.room,p_player:r.player,p_sub:sub.toJSON()});
-  store.set('pushOk',true);toast('Notifications activées !')}
+  if(!await ensurePush(true))throw new Error(pushErr||'abonnement refusé');
+  toast('Notifications activées !')}
   catch(e){toast("Impossible d'activer les notifications : "+(e.message||e))}
   renderPush()};
 
