@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='42';
+const VERSION='43';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -248,12 +248,14 @@ $('back').onclick=()=>{save();goHome()};
 
 /* ---------- duels ---------- */
 // chaque adversaire = un salon privé à deux ; on peut en avoir plusieurs
+const STALE=7*24*3600*1000; // un duel pas terminé disparaît au bout de 7 jours
 const isMe=id=>rooms.some(r=>r.player===id);
 const roomPlayer=room=>rooms.find(r=>r.room===room)?.player;
 const nm=id=>isMe(id)?'Toi':(names[id]||'Ton adversaire');
 function per(){const p={};for(const [,r] of results){if(!r||typeof r.duel!=='string'||typeof r.u!=='string')continue;(p[r.duel]??={})[r.u]={t:num(r.t,86400),m:num(r.m,999),h:num(r.h,99),at:+r.at||0}}return p}
 function all(){const p=per();const out=[];
   for(const [id,x] of duels){if(!x||!(x.d>=0&&x.d<NAMES_D.length)||typeof x.s!=='number')continue;
+    if(x.at&&Date.now()-x.at>STALE&&!(Object.keys(p[id]||{}).length>=2))continue; // pas terminé au bout de 7 jours : supprimé
     const rs=p[id]||{};const meId=Object.keys(rs).find(isMe);
     const oid=Object.keys(rs).find(u=>!isMe(u))||(!isMe(x.by)&&typeof x.by==='string'?x.by:null)||opponentOf(x.room)?.id||null;
     out.push({id,room:x.room,s:x.s,d:x.d,by:x.by,at:+x.at||0,mine:meId?rs[meId]:null,opp:oid?rs[oid]||null:null,oid})}

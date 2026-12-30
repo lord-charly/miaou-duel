@@ -138,10 +138,15 @@ create table if not exists mdk_bonus (
 alter table mdk_bonus enable row level security;
 
 -- L'accueil reçoit aussi les points de compensation de chaque joueur du salon.
+
 create or replace function mdk_state(p_room text, p_player uuid) returns json
 language plpgsql security definer set search_path = public as $$
 begin
   perform mdk_check(p_room, p_player);
+  -- ménage : duels de plus de 7 jours qui n'ont pas les deux résultats (leurs résultats partent avec eux)
+  delete from mdk_duels du
+  where du.room = p_room and du.at < now() - interval '7 days'
+    and (select count(*) from mdk_results r where r.duel = du.id) < 2;
   return json_build_object(
     'players', (select coalesce(json_agg(json_build_object('id', id, 'name', name)), '[]'::json)
                 from mdk_players where room = p_room),
