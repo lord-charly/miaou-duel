@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='45';
+const VERSION='46';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -362,7 +362,10 @@ function scoreDetail(key){const g=oppGroups.get(key);if(!g)return;const roomsSet
     +((bm||bo)?`<p class="mute small">Points de compensation : toi +${bm}, ${esc(o.name)} +${bo}.</p>`:'')
     +`<p class="mute small">${D.length} duel${D.length>1?'s':''} terminé${D.length>1?'s':''} · ${g.list.length} salon${g.list.length>1?'s':''} avec ${esc(o.name)}${lastFail?` · ${lastFail} salon${lastFail>1?'s':''} n'a pas répondu à la dernière actualisation`:''} · version ${VERSION}</p>`;
   $('scoreModal').hidden=false}
-$('sdClose').onclick=()=>{$('scoreModal').hidden=true};
+const closeScore=()=>{$('scoreModal').hidden=true};
+$('sdClose').onclick=closeScore;$('sdX').onclick=closeScore;
+$('scoreModal').addEventListener('click',e=>{if(e.target===$('scoreModal'))closeScore()}); // toucher en dehors ferme
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('scoreModal').hidden)closeScore()});
 
 /* ---------- fenêtre de fin de duel : victoire / défaite ---------- */
 // s'ouvre quand les deux ont joué (tout de suite si l'adversaire avait déjà joué, sinon dès que son résultat arrive)
