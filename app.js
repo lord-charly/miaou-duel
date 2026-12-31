@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='44';
+const VERSION='45';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -149,7 +149,7 @@ let profile=store.get('profile',null);           // {name}
 let rooms=store.get('rooms',null);                // [{room, player, invited?, at?}]
 if(!Array.isArray(rooms)){const old=store.get('me',null);rooms=old&&old.room?[{room:old.room,player:old.player}]:[];store.set('rooms',rooms)}
 if(!profile&&rooms.length){profile={name:store.get('name','')||''};store.set('profile',profile)}
-let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home', recent=new Map(), bonus={}, updateReady=false, pushLost=false, pushErr='';
+let duels=new Map(), results=new Map(), names={}, roomPlayers=new Map(), loaded=false, lastHome='home', recent=new Map(), bonus={}, lastFail=0, oppGroups=new Map(), updateReady=false, pushLost=false, pushErr='';
 
 function setDiff(d){diff=d;store.set('diff',d);for(const b of $('diffSeg').children)b.setAttribute('aria-pressed',b.dataset.d==d)}
 setDiff(diff);
@@ -277,10 +277,11 @@ function renderHome(){xmasHome('hXmas');
     return{r,o,w:D.filter(x=>verdict(x)==='w').length+(bonus[r.player]||0),l:D.filter(x=>verdict(x)==='l').length+(o?bonus[o.id]||0:0),last:Math.max(r.at||0,...L.filter(x=>x.room===r.room).map(x=>x.at))}});
   const grp=new Map();const opps=[];
   for(const e of per0){if(!e.o){opps.push(e);continue}const k=normName(e.o.name)||e.o.id;
-    if(!grp.has(k)){const g={...e};grp.set(k,g);opps.push(g)}else{const g=grp.get(k);g.w+=e.w;g.l+=e.l;if(e.last>g.last){g.r=e.r;g.o=e.o;g.last=e.last}}}
+    if(!grp.has(k)){const g={...e,key:k,list:[e]};grp.set(k,g);opps.push(g)}else{const g=grp.get(k);g.list.push(e);g.w+=e.w;g.l+=e.l;if(e.last>g.last){g.r=e.r;g.o=e.o;g.last=e.last}}}
+  oppGroups=grp;
   opps.sort((a,b)=>(!!b.o-!!a.o)||b.last-a.last);
   $('opps').innerHTML=opps.length?opps.map(({r,o,w,l})=>o
-    ?`<div class="it opp"><span><b>${esc(o.name||'Ton adversaire')}</b><small>Toi ${w} – ${l} ${esc(o.name||'')}</small></span><button class="pri sm" data-duel="${esc(r.room)}">Défier</button></div>`
+    ?`<div class="it opp"><span class="tap" data-detail="${esc(normName(o.name)||o.id)}" role="button" tabindex="0"><b>${esc(o.name||'Ton adversaire')}</b><small>Toi ${w} – ${l} ${esc(o.name||'')} · détail ›</small></span><button class="pri sm" data-duel="${esc(r.room)}">Défier</button></div>`
     :`<div class="it opp e"><span><b>${esc(r.invited||'Invitation envoyée')}</b><small>${r.invited?"n'a pas encore ouvert ton lien":"personne ne l'a encore ouverte"}</small></span><span class="row nowrap"><button class="ghost sm" data-resend="${esc(r.room)}">Renvoyer</button><button class="ghost sm" data-cancel="${esc(r.room)}" aria-label="Annuler l'invitation">✕</button></span></div>`).join('')
     :'<p class="mute">Invite quelqu\'un ci-dessous pour commencer ton premier duel.</p>';
   const todo=L.filter(x=>!x.mine&&(x.opp||isMe(x.by))),wait=L.filter(x=>x.mine&&!x.opp),done=L.filter(x=>x.mine&&x.opp);
@@ -305,7 +306,7 @@ function renderHome(){xmasHome('hXmas');
 }
 for(const id of['todo','wait','done'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.play)play(b.dataset.play);else if(b.dataset.see)showResult(b.dataset.see)});
-$('opps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+$('opps').addEventListener('click',e=>{const t=e.target.closest('[data-detail]');if(t)return scoreDetail(t.dataset.detail);const b=e.target.closest('button');if(!b)return;
   if(b.dataset.duel)newDuel(b.dataset.duel);
   else if(b.dataset.resend){const r=rooms.find(x=>x.room===b.dataset.resend);if(r)share(r.room,r.invited,null)}
   else if(b.dataset.cancel){rooms=rooms.filter(x=>x.room!==b.dataset.cancel);saveRooms();renderHome()}});
@@ -351,6 +352,18 @@ async function finish(){
 }
 function bars(rows){const mx=Math.max(1,...rows.map(r=>score(r[1])));
   return rows.map(([n,x],i)=>`<div class="bar${i?' o':''}"><span>${esc(n)}</span><div><i style="width:${Math.max(6,score(x)/mx*100)}%"></i></div><b>${fs(x)}</b></div>`).join('')}
+/* ---------- détail du score contre un adversaire ---------- */
+function scoreDetail(key){const g=oppGroups.get(key);if(!g)return;const roomsSet=new Set(g.list.map(e=>e.r.room));const o=g.o;
+  const D=all().filter(x=>roomsSet.has(x.room)&&x.mine&&x.opp).sort((a,b)=>b.at-a.at);
+  const bm=g.list.reduce((a,e)=>a+(bonus[e.r.player]||0),0),bo=g.list.reduce((a,e)=>a+(bonus[e.o.id]||0),0);
+  const rows=D.map(x=>{const v=verdict(x);return `<tr class="${v}"><td>${when(x.at)}<small>${NAMES_D[x.d]}</small></td><td>${fs(x.mine)}</td><td>${fs(x.opp)}</td><td><b>${v==='w'?'Toi':v==='l'?esc(o.name):'Égalité'}</b></td></tr>`}).join('');
+  $('sdTitle').textContent=`Toi ${g.w} – ${g.l} ${o.name}`;
+  $('sdBody').innerHTML=(D.length?`<table class="sd"><thead><tr><th>Duel</th><th>Toi</th><th>${esc(o.name)}</th><th>Gagne</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="mute">Aucun duel terminé pour l\'instant.</p>')
+    +((bm||bo)?`<p class="mute small">Points de compensation : toi +${bm}, ${esc(o.name)} +${bo}.</p>`:'')
+    +`<p class="mute small">${D.length} duel${D.length>1?'s':''} terminé${D.length>1?'s':''} · ${g.list.length} salon${g.list.length>1?'s':''} avec ${esc(o.name)}${lastFail?` · ${lastFail} salon${lastFail>1?'s':''} n'a pas répondu à la dernière actualisation`:''} · version ${VERSION}</p>`;
+  $('scoreModal').hidden=false}
+$('sdClose').onclick=()=>{$('scoreModal').hidden=true};
+
 /* ---------- fenêtre de fin de duel : victoire / défaite ---------- */
 // s'ouvre quand les deux ont joué (tout de suite si l'adversaire avait déjà joué, sinon dès que son résultat arrive)
 let popQueue=[],popOpen=null;
@@ -428,7 +441,10 @@ async function refresh(){if(!rooms.length||busy||!ONLINE)return;busy=true;
       for(const x of st.results||[])if(x&&typeof x.duel==='string')nR.set(x.duel+'_'+x.player,{duel:x.duel,u:x.player,t:x.t,m:x.m,h:x.h,at:+x.at})}
     for(const r of store.get('pending',[])){if(!r)continue;const u=r.u||rooms.find(x=>x.room===(r.room||nD.get(r.duel)?.room))?.player;if(u&&!nR.has(r.duel+'_'+u))nR.set(r.duel+'_'+u,{...r,u})}
     // les salons d'un autre téléphone gardés ici quand le réseau manque
-    for(const {r,e} of res)if(e&&!gone.includes(r.room)){nP.set(r.room,roomPlayers.get(r.room)||[]);for(const [id,d] of duels)if(d.room===r.room)nD.set(id,d)}
+    lastFail=res.filter(x=>x.e&&!gone.includes(x.r.room)).length;
+    for(const {r,e} of res)if(e&&!gone.includes(r.room)){const ps=roomPlayers.get(r.room)||[];nP.set(r.room,ps);for(const p of ps){if(!(p.id in nN))nN[p.id]=names[p.id]||p.name;if(bonus[p.id]&&!(p.id in nB))nB[p.id]=bonus[p.id]}
+      for(const [id,d] of duels)if(d.room===r.room)nD.set(id,d);
+      for(const [k,x] of results)if(x&&nD.get(x.duel)?.room===r.room&&!nR.has(k))nR.set(k,x)}
     for(const [id,d] of recent){if(nD.has(id)||Date.now()-d.at>10*60*1000)recent.delete(id);else nD.set(id,d)}
     names=nN;roomPlayers=nP;duels=nD;results=nR;bonus=nB;loaded=true;
     if(profile&&!profile.name){const n=names[rooms[0]?.player];if(n){profile.name=n;store.set('profile',profile)}}
