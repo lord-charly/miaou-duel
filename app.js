@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='43';
+const VERSION='44';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -293,7 +293,8 @@ function renderHome(){xmasHome('hXmas');
   // meilleurs scores par niveau : toi et chacun de tes adversaires (sur vos duels)
   const B=new Map([['me',{name:'Toi',b:[null,null,null,null],n:0}]]);
   const add=(k,name,d,r)=>{if(!B.has(k))B.set(k,{name,b:[null,null,null,null],n:0});const e=B.get(k);e.n++;if(!e.b[d]||score(r)<score(e.b[d]))e.b[d]=r};
-  for(const x of L){if(x.mine)add('me','Toi',x.d,x.mine);if(x.opp&&x.oid)add('o:'+(normName(nm(x.oid))||x.oid),nm(x.oid),x.d,x.opp)}
+  // seulement les duels terminés par les deux : un temps n'entre dans le tableau qu'une fois le duel joué des deux côtés
+  for(const x of L){if(!x.mine||!x.opp)continue;add('me','Toi',x.d,x.mine);if(x.oid)add('o:'+(normName(nm(x.oid))||x.oid),nm(x.oid),x.d,x.opp)}
   const rowsB=[...B.values()].filter(e=>e.n);
   $('bestCard').hidden=!rowsB.length;
   const top=[0,1,2,3].map(d=>Math.min(...rowsB.map(e=>e.b[d]?score(e.b[d]):Infinity)));
