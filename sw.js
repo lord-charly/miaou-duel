@@ -1,6 +1,6 @@
 // Service worker : ouverture instantanée, jeu hors ligne, mises à jour en arrière-plan, notifications.
-const CACHE = 'miaou-v46';
-const SHELL = ['./', 'style.css?v=46', 'app.js?v=46', 'config.js?v=46', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'miaou-v47';
+const SHELL = ['./', 'style.css?v=47', 'app.js?v=47', 'config.js?v=47', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

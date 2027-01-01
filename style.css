@@ -191,3 +191,7 @@ table.sd th{color:var(--mute);font-size:12px;text-align:left;padding:4px}
 table.sd td{padding:7px 4px;border-top:1px solid var(--line);vertical-align:top}
 table.sd td small{display:block;color:var(--mute);font-size:12px}
 table.sd tr.w td:last-child b{color:var(--acc)}table.sd tr.l td:last-child b{color:#5a6c9e}
+
+.kSeg button small{font-size:11px}
+#best1Box[hidden],#best2Box[hidden]{display:none}
+.seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}

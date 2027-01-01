@@ -1,6 +1,6 @@
 /* Miaou Duel */
 {
-const VERSION='46';
+const VERSION='47';
 // si la page en cache est plus ancienne que ce code, on recharge une fois pour tout remettre d'aplomb
 (()=>{const v=document.querySelector('meta[name=miaou-version]')?.content;
   if(v!==VERSION){try{const k='miaou.reloadedFor';if(sessionStorage.getItem(k)!==VERSION){sessionStorage.setItem(k,VERSION);location.reload();}}catch(e){}}})();
@@ -117,7 +117,63 @@ function makeV2(seed,d){const N=SIZES[d];const r=rng(seed);const A=[300,300,120,
   for(let a=0;a<A;a++){const sol=perm(N,r);const reg=grow2(N,sol,r);if(!makeUnique(N,sol,reg,r)||!balanced(N,reg))continue;const m=finish(sol,reg);if(m)return m}
   for(let a=0;a<150;a++){const sol=perm(N,r);const reg=grow(N,sol,r);if(!makeUnique(N,sol,reg,r))continue;const m=finish(sol,reg);if(m)return m}
   const m=makeV1(seed,d);return m}
-function make(seed,d){return seed>=V2?makeV2(seed-V2,d):makeV1(seed,d)}
+
+/* ---------- mode « 2 chats » : 2 chats par ligne, par colonne et par zone, sans contact ----------
+   Grilles de 8×8 à 10×10 (en dessous, c'est impossible : chaque carré 2×2 ne peut avoir qu'un chat).
+   Les grilles de ce mode ont une graine >= 2^33. */
+const K2=2**33, SIZES2=[8,9,10,10], GIV2=[2,1,1,0];
+const isK2=seed=>seed>=K2;
+function sol2K(N,r){const rows=[],colc=Array(N).fill(0);const pairs=[];for(let a=0;a<N;a++)for(let b=a+2;b<N;b++)pairs.push([a,b]);
+  (function go(i){if(i===N)return colc.every(x=>x===2);
+    for(const [a,b] of shuffle(pairs.slice(),r)){if(colc[a]>=2||colc[b]>=2)continue;if(i){const p=rows[i-1];if(p.some(c=>Math.abs(c-a)<2||Math.abs(c-b)<2))continue}
+      colc[a]++;colc[b]++;rows[i]=[a,b];const left=N-i-1;let ok=true;for(let c=0;c<N;c++)if(2-colc[c]>Math.ceil(left/2)){ok=false;break}
+      if(ok&&go(i+1))return true;colc[a]--;colc[b]--}
+    return false})(0);
+  return rows}
+// zones : on relie les chats deux par deux par un court chemin (cœur de zone), puis les zones grandissent
+function grow2K(N,rows,r){const stars=[];rows.forEach((p,i)=>p.forEach(c=>stars.push(i*N+c)));const isStar=new Set(stars);
+  const reg=Array(N*N).fill(-1);const unp=new Set(stars);let k=0;
+  const path=(a,b)=>{const prev=new Map([[a,-1]]);const q=[a];while(q.length){const x=q.shift();if(x===b)break;for(const y of shuffle(nb4(N,x),r)){if(prev.has(y))continue;if(y!==b&&(reg[y]>=0||isStar.has(y)))continue;prev.set(y,x);q.push(y)}}
+    if(!prev.has(b))return null;const p=[];for(let x=b;x!==-1;x=prev.get(x))p.push(x);return p};
+  for(const s of shuffle(stars.slice(),r)){if(!unp.has(s))continue;unp.delete(s);
+    const cands=[...unp].map(t=>[t,Math.abs(Math.floor(t/N)-Math.floor(s/N))+Math.abs(t%N-s%N)]).sort((a,b)=>a[1]-b[1]).slice(0,3);
+    let done=false;for(const [t] of shuffle(cands,r)){const p=path(s,t);if(!p)continue;for(const x of p)reg[x]=k;unp.delete(t);k++;done=true;break}
+    if(!done)return null}
+  if(k!==N)return null;
+  let left=reg.filter(x=>x<0).length;const size=Array(N).fill(0);reg.forEach(x=>{if(x>=0)size[x]++});let guard=0;
+  while(left&&guard++<N*N*50){let tot=0;const w=size.map(s=>1/(s*s));for(const x of w)tot+=x;let t=r()*tot,kk=0;while(t>w[kk]){t-=w[kk];kk++}
+    const cells=[];for(let i=0;i<N*N;i++)if(reg[i]===kk)for(const j of nb4(N,i))if(reg[j]<0)cells.push(j);
+    if(!cells.length){size[kk]=1e9;if(size.every(s=>s>=1e9))break;continue}
+    const pick=cells[Math.floor(r()*cells.length)];reg[pick]=kk;size[kk]++;left--}
+  for(let pass=0;pass<N*N&&reg.includes(-1);pass++)for(let i=0;i<N*N;i++)if(reg[i]<0){const v=nb4(N,i).map(j=>reg[j]).filter(x=>x>=0);if(v.length)reg[i]=v[Math.floor(r()*v.length)]}
+  return reg.includes(-1)?null:reg}
+// compte les solutions (jusqu'à lim) ; abandonne au-delà d'un nombre fixe d'étapes (même résultat sur tous les téléphones)
+function solve2K(N,reg,lim){const out=[];let nodes=0;out.aborted=false;const colc=new Int8Array(N),rc=new Int8Array(N),rows=[];
+  const lastRow=new Int8Array(N).fill(-1),rowsOf=Array.from({length:N},()=>new Set());
+  for(let i=0;i<N*N;i++){const k=reg[i],r=Math.floor(i/N);if(r>lastRow[k])lastRow[k]=r;rowsOf[k].add(r)}
+  const rowsLeftFor=(k,from)=>{let n=0;for(const r of rowsOf[k])if(r>=from)n++;return n};
+  const pairs=[];for(let a=0;a<N;a++)for(let b=a+2;b<N;b++)pairs.push([a,b]);
+  (function go(i){if(out.length>=lim||out.aborted)return;if(++nodes>200000){out.aborted=true;return}if(i===N){out.push(rows.map(p=>p.slice()));return}
+    for(const [a,b] of pairs){if(colc[a]>=2||colc[b]>=2)continue;const ka=reg[i*N+a],kb=reg[i*N+b];if(rc[ka]>=2||rc[kb]>=2||(ka===kb&&rc[ka]>=1))continue;
+      if(i){const p=rows[i-1];if(Math.abs(p[0]-a)<2||Math.abs(p[1]-a)<2||Math.abs(p[0]-b)<2||Math.abs(p[1]-b)<2)continue}
+      colc[a]++;colc[b]++;rc[ka]++;rc[kb]++;rows[i]=[a,b];
+      const left=N-i-1;let ok=true;
+      for(let c=0;c<N&&ok;c++)if(2-colc[c]>Math.ceil(left/2))ok=false;
+      if(ok){let need=0;for(let k=0;k<N&&ok;k++){const n=2-rc[k];if(n<=0)continue;need+=n;if(lastRow[k]<=i){ok=false;break}if(n>2*rowsLeftFor(k,i+1))ok=false}
+        if(ok&&need!==2*left)ok=false}
+      if(ok)go(i+1);colc[a]--;colc[b]--;rc[ka]--;rc[kb]--;if(out.length>=lim||out.aborted)return}})(0);
+  return out}
+function unique2K(N,rows,reg,r){const star=new Set();rows.forEach((p,i)=>p.forEach(c=>star.add(i*N+c)));
+  for(let it=0;it<30;it++){const s=solve2K(N,reg,2);if(s.aborted||!s.length)return false;if(s.length===1)return true;
+    const alt=s.find(x=>x.some((p,i)=>p[0]!==rows[i][0]||p[1]!==rows[i][1]));const cand=[];alt.forEach((p,i)=>p.forEach(c=>{const cell=i*N+c;if(!star.has(cell))cand.push(cell)}));
+    let done=false;for(const cell of shuffle(cand,r)){const k=reg[cell];if(!connected(N,reg,k,cell))continue;const opts=shuffle(nb4(N,cell).map(j=>reg[j]).filter(x=>x!==k),r);if(!opts.length)continue;reg[cell]=opts[0];done=true;break}
+    if(!done)return false}return false}
+function makeK2(seed,d){const N=SIZES2[d];const r=rng(seed);
+  for(let a=0;a<300;a++){const rows=sol2K(N,r);if(!rows.length)continue;const reg=grow2K(N,rows,r);if(!reg)continue;if(!unique2K(N,rows,reg,r))continue;
+    const stars=[];rows.forEach((p,i)=>p.forEach(c=>stars.push(i*N+c)));const col=shuffle([...Array(N).keys()],r);
+    return{N,k:2,sol:null,stars,reg:reg.map(x=>col[x]),giv:shuffle(stars.slice(),r).slice(0,GIV2[d])}}
+  return null}
+function make(seed,d){return isK2(seed)?makeK2(seed-K2,d):seed>=V2?makeV2(seed-V2,d):makeV1(seed,d)}
 
 /* ---------- helpers ---------- */
 const CFG=window.MIAOU_CONFIG||{};
@@ -131,6 +187,9 @@ const detail=x=>`${fmt(x.t)}, ${x.m} erreur${x.m>1?'s':''}${x.h?`, ${x.h} indice
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const newSeed=()=>V2+Math.floor(Math.random()*2**31); // >= 2^31 : générateur v2
+const newSeedK=k=>k===2?K2+Math.floor(Math.random()*2**31):newSeed(); // >= 2^33 : mode 2 chats
+// nom du niveau (avec « 2 chats » pour ce mode) d'un duel ou d'une partie
+const lvl=o=>NAMES_D[o.d]+(isK2(o.s??o.seed??0)?' · 2 chats':'');
 
 // Noël : uniquement le 25 décembre 2026 (date du téléphone)
 // jours de fête (date du téléphone) : bandeau sur l'accueil et à la fin des duels, chapeau sur le chaton
@@ -173,16 +232,16 @@ async function rpc(fn,args){
 /* ---------- game ---------- */
 function start(seed,d,duelId,daily,room){
   // les grandes grilles prennent un peu de temps à fabriquer : on prévient d'abord
-  if(SIZES[d]>=10&&!start.ready){$('prep').hidden=false;setTimeout(()=>{start.ready=true;try{start(seed,d,duelId,daily,room)}finally{start.ready=false;$('prep').hidden=true}},50);return}
-  const {N,sol,reg,giv}=make(seed,d);
+  if((isK2(seed)||SIZES[d]>=10)&&!start.ready){$('prep').hidden=false;setTimeout(()=>{start.ready=true;try{start(seed,d,duelId,daily,room)}finally{start.ready=false;$('prep').hidden=true}},50);return}
+  const {N,sol,reg,giv,k,stars}=make(seed,d);
   const mark=Array(N*N).fill(0);for(const i of giv)mark[i]=2;
-  S={v:2,seed,d,duelId:duelId||null,room:room||(duelId&&duels.get(duelId)?.room)||null,daily:daily||null,N,sol,reg,giv,mark,m:0,h:0,t:0,undo:[],done:false,hinted:[]};
+  S={v:2,seed,d,duelId:duelId||null,room:room||(duelId&&duels.get(duelId)?.room)||null,daily:daily||null,N,k:k||1,stars:stars||null,sol,reg,giv,mark,m:0,h:0,t:0,undo:[],done:false,hinted:[]};
   save();openGame();
 }
 function games(){return store.get('games2',{})}
 function gameKey(){return S.duelId||(S.daily?'daily':'solo')}
 function save(){if(!S)return;const g=games();const k=gameKey();if(S.done)delete g[k];else g[k]=S;store.set('games2',g)}
-function openGame(){show('game');$('gTitle').textContent=(S.duelId?'Duel · ':S.daily?'Grille du jour · ':'')+NAMES_D[S.d];renderVs();render();run()}
+function openGame(){show('game');$('gTitle').textContent=(S.duelId?'Duel · ':S.daily?'Grille du jour · ':'')+lvl(S);renderVs();render();run()}
 function renderVs(){const v=$('vs');const x=S&&S.duelId&&info(S.duelId);
   if(x&&x.opp){v.classList.remove('hidden');v.innerHTML=`<b>${esc(nm(x.oid))}</b> a fait ${esc(detail(x.opp))} → score à battre <b>${fs(x.opp)}</b>`}
   else if(S&&S.duelId){v.classList.remove('hidden');v.textContent='Ton adversaire recevra ce défi dès que tu auras fini.'}
@@ -201,19 +260,19 @@ function render(){const N=S.N,cats=catsOn();
   const b=$('board');b.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;b.innerHTML=h;justPlaced=-1;
   $('sTime').textContent=fmt(S.t);
   $('sErr').textContent=S.m;
-  $('sCats').textContent=`${cats.length}/${N}`;
+  $('sCats').textContent=`${cats.length}/${N*(S.k||1)}`;
 }
 function snap(){S.undo.push(S.mark.slice());if(S.undo.length>300)S.undo.shift()}
 function tryCat(i){const N=S.N,r=Math.floor(i/N),c=i%N;
   if(busy_)return;
-  if(S.sol[r]===c){snap();S.mark[i]=2;justPlaced=i;render();save();check();return}
+  if(S.stars?S.stars.includes(i):S.sol[r]===c){snap();S.mark[i]=2;justPlaced=i;render();save();check();return}
   // mauvaise case : la grille recommence depuis le début (le chrono continue, +30 s au score)
   S.m++;busy_=true;try{navigator.vibrate?.(200)}catch(e){}
   S.mark[i]=1;render();const el=$('board').querySelector(`[data-i="${i}"]`);if(el)el.classList.add('bad');$('board').classList.add('shake');
   toast('Pas de chat ici ! La grille recommence (+30 s).');
   setTimeout(()=>{S.mark=S.mark.map((v,k)=>S.giv.includes(k)||S.hinted.includes(k)?2:0);S.undo=[];busy_=false;$('board').classList.remove('shake');render();save()},800);
   save()}
-function check(){if(catsOn().length===S.N){S.done=true;save();clearInterval(tick);setTimeout(finish,350)}}
+function check(){if(catsOn().length===S.N*(S.k||1)){S.done=true;save();clearInterval(tick);setTimeout(finish,350)}}
 
 // un toucher : vide ↔ ✕ ; deux touchers rapides : chat ; un chat posé est définitif (il est forcément juste)
 // glisser depuis une case vide pose des ✕ ; glisser depuis un ✕ les efface
@@ -266,7 +325,7 @@ const when=t=>{if(!t)return'';const d=new Date(t);return d.toLocaleDateString('f
 const opponentOf=room=>(roomPlayers.get(room)||[]).find(p=>!isMe(p.id));
 
 function renderHome(){xmasHome('hXmas');
-  const sg=games().solo;$('resumeCard').hidden=!sg;if(sg)$('resumeTxt').textContent=`${NAMES_D[sg.d]} · ${fmt(sg.t)} · ${sg.m} erreur${sg.m>1?'s':''}`;
+  const sg=games().solo;$('resumeCard').hidden=!sg;if(sg)$('resumeTxt').textContent=`${lvl(sg)} · ${fmt(sg.t)} · ${sg.m} erreur${sg.m>1?'s':''}`;
   $('hello').textContent=profile?.name?`Coucou ${profile.name} !`:'Puzzle de chats, en duel à distance';
   $('meName').textContent=profile?.name||'';$('appVersion').textContent=VERSION;
   renderPush();
@@ -288,26 +347,26 @@ function renderHome(){xmasHome('hXmas');
   $('todoCard').hidden=!todo.length;
   $('todo').innerHTML=todo.map(x=>{const cur=g[x.id];
     const t=x.opp?`Défi de ${esc(nm(x.oid))}${seen['c:'+x.id]?'':'<span class="new">nouveau</span>'}`:`Ton défi contre ${esc(nm(x.oid))}, pas fini`;
-    const sub=x.opp?`${NAMES_D[x.d]} · score à battre ${fs(x.opp)}`:`${NAMES_D[x.d]} · ${cur?fmt(cur.t)+' de jeu':'à commencer'}`;
+    const sub=x.opp?`${lvl(x)} · score à battre ${fs(x.opp)}`:`${lvl(x)} · ${cur?fmt(cur.t)+' de jeu':'à commencer'}`;
     return `<button class="it" data-play="${esc(x.id)}"><span><b>${t}</b><small>${sub}</small></span><em>${cur?'Reprendre':'Jouer'}</em></button>`}).join('');
-  $('wait').innerHTML=wait.map(x=>`<button class="it e" data-see="${esc(x.id)}"><span><b>${esc(nm(x.oid))} doit jouer</b><small>${NAMES_D[x.d]} · ton score ${fs(x.mine)} · ${when(x.at)}</small></span><em>Attente</em></button>`).join('')||'<p class="mute">Aucune partie en attente. Quand tu as joué un défi, il reste ici jusqu\'à ce que ton adversaire le joue.</p>';
-  // meilleurs scores par niveau : toi et chacun de tes adversaires (sur vos duels)
-  const B=new Map([['me',{name:'Toi',b:[null,null,null,null],n:0}]]);
-  const add=(k,name,d,r)=>{if(!B.has(k))B.set(k,{name,b:[null,null,null,null],n:0});const e=B.get(k);e.n++;if(!e.b[d]||score(r)<score(e.b[d]))e.b[d]=r};
-  // seulement les duels terminés par les deux : un temps n'entre dans le tableau qu'une fois le duel joué des deux côtés
-  for(const x of L){if(!x.mine||!x.opp)continue;add('me','Toi',x.d,x.mine);if(x.oid)add('o:'+(normName(nm(x.oid))||x.oid),nm(x.oid),x.d,x.opp)}
-  const rowsB=[...B.values()].filter(e=>e.n);
-  $('bestCard').hidden=!rowsB.length;
-  const top=[0,1,2,3].map(d=>Math.min(...rowsB.map(e=>e.b[d]?score(e.b[d]):Infinity)));
-  $('best').innerHTML=rowsB.sort((a,b)=>(b.name==='Toi')-(a.name==='Toi')||a.name.localeCompare(b.name)).map(e=>`<tr${e.name==='Toi'?' class="me"':''}><td>${esc(e.name)}</td>${[0,1,2,3].map(d=>`<td${e.b[d]&&score(e.b[d])===top[d]?' class="win"':''}>${e.b[d]?fs(e.b[d]):'—'}</td>`).join('')}</tr>`).join('');
+  $('wait').innerHTML=wait.map(x=>`<button class="it e" data-see="${esc(x.id)}"><span><b>${esc(nm(x.oid))} doit jouer</b><small>${lvl(x)} · ton score ${fs(x.mine)} · ${when(x.at)}</small></span><em>Attente</em></button>`).join('')||'<p class="mute">Aucune partie en attente. Quand tu as joué un défi, il reste ici jusqu\'à ce que ton adversaire le joue.</p>';
+  // meilleurs scores par niveau, séparés par mode (1 chat / 2 chats), seulement sur les duels terminés par les deux
+  const bestTable=list=>{const B=new Map([['me',{name:'Toi',b:[null,null,null,null],n:0}]]);
+    const add=(k,name,d,r)=>{if(!B.has(k))B.set(k,{name,b:[null,null,null,null],n:0});const e=B.get(k);e.n++;if(!e.b[d]||score(r)<score(e.b[d]))e.b[d]=r};
+    for(const x of list){if(!x.mine||!x.opp)continue;add('me','Toi',x.d,x.mine);if(x.oid)add('o:'+(normName(nm(x.oid))||x.oid),nm(x.oid),x.d,x.opp)}
+    const rowsB=[...B.values()].filter(e=>e.n);if(!rowsB.length)return '';
+    const top=[0,1,2,3].map(d=>Math.min(...rowsB.map(e=>e.b[d]?score(e.b[d]):Infinity)));
+    return rowsB.sort((a,b)=>(b.name==='Toi')-(a.name==='Toi')||a.name.localeCompare(b.name)).map(e=>`<tr${e.name==='Toi'?' class="me"':''}><td>${esc(e.name)}</td>${[0,1,2,3].map(d=>`<td${e.b[d]&&score(e.b[d])===top[d]?' class="win"':''}>${e.b[d]?fs(e.b[d]):'—'}</td>`).join('')}</tr>`).join('')};
+  const b1=bestTable(L.filter(x=>!isK2(x.s))),b2=bestTable(L.filter(x=>isK2(x.s)));
+  $('bestCard').hidden=!b1&&!b2;$('best').innerHTML=b1;$('best1Box').hidden=!b1;$('best2').innerHTML=b2;$('best2Box').hidden=!b2;
   $('doneCard').hidden=!done.length;
   $('done').innerHTML=done.slice(0,5).map(x=>{const v=verdict(x);const nw=seen['r:'+x.id]?'':'<span class="new">nouveau</span>';
-    return `<button class="it ${v}" data-see="${esc(x.id)}"><span><b>${v==='w'?'Gagné':v==='l'?'Perdu':'Égalité'} contre ${esc(nm(x.oid))}${nw}</b><small>${NAMES_D[x.d]} · ${fs(x.mine)} contre ${fs(x.opp)}</small></span><em>${v==='w'?'V':v==='l'?'D':'N'}</em></button>`}).join('');
+    return `<button class="it ${v}" data-see="${esc(x.id)}"><span><b>${v==='w'?'Gagné':v==='l'?'Perdu':'Égalité'} contre ${esc(nm(x.oid))}${nw}</b><small>${lvl(x)} · ${fs(x.mine)} contre ${fs(x.opp)}</small></span><em>${v==='w'?'V':v==='l'?'D':'N'}</em></button>`}).join('');
 }
 for(const id of['todo','wait','done'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.play)play(b.dataset.play);else if(b.dataset.see)showResult(b.dataset.see)});
 $('opps').addEventListener('click',e=>{const t=e.target.closest('[data-detail]');if(t)return scoreDetail(t.dataset.detail);const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.duel)newDuel(b.dataset.duel);
+  if(b.dataset.duel)newDuel(b.dataset.duel,diff,duelK);
   else if(b.dataset.resend){const r=rooms.find(x=>x.room===b.dataset.resend);if(r)share(r.room,r.invited,null)}
   else if(b.dataset.cancel){rooms=rooms.filter(x=>x.room!==b.dataset.cancel);saveRooms();renderHome()}});
 
@@ -316,8 +375,8 @@ function play(id){const x=info(id);if(!x)return;if(x.mine)return showResult(id);
 
 let creating=false;
 // d : niveau voulu (par défaut celui choisi sur l'accueil ; une revanche garde le niveau de la partie)
-async function newDuel(room,d=diff){const player=roomPlayer(room);if(!player||creating)return;creating=true;
-  const seed=newSeed();
+async function newDuel(room,d=diff,k=1){const player=roomPlayer(room);if(!player||creating)return;creating=true;
+  const seed=newSeedK(k);
   try{const id=await rpc('mdk_new_duel',{p_room:room,p_player:player,p_seed:seed,p_d:d});
     duels.set(id,{room,s:seed,d,by:player,at:Date.now()});recent.set(id,duels.get(id));start(seed,d,id,null,room)}
   catch(e){toast(e.status?"Le duel a été refusé : "+e.message:"Pas de connexion. Réessaie quand tu as du réseau.")}
@@ -339,7 +398,7 @@ async function finish(){
   if(!S.duelId){endId=null;$('eXmas').hidden=true;$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',mine]]);
     $('eTxt').textContent=`Ton score : ${fs(mine)} (${detail(mine)}).`;
     if(S.daily){const b=store.get('dailyBest',{});if(!b[S.daily]||score(mine)<score(b[S.daily]))b[S.daily]=mine;store.set('dailyBest',b)}
-    lastSoloD=S.d;$('again').textContent='Nouvelle partie';show('end');return}
+    lastSoloD=S.d;lastSoloK=S.k||1;$('again').textContent='Nouvelle partie';show('end');return}
   const room=S.room||duels.get(S.duelId)?.room||null,u=roomPlayer(room)||null;
   const r={duel:S.duelId,room,u,t:mine.t,m:mine.m,h:mine.h,at:Date.now()};
   // le résultat est d'abord gardé sur le téléphone : il ne peut plus se perdre (rechargement, réseau coupé…)
@@ -356,7 +415,7 @@ function bars(rows){const mx=Math.max(1,...rows.map(r=>score(r[1])));
 function scoreDetail(key){const g=oppGroups.get(key);if(!g)return;const roomsSet=new Set(g.list.map(e=>e.r.room));const o=g.o;
   const D=all().filter(x=>roomsSet.has(x.room)&&x.mine&&x.opp).sort((a,b)=>b.at-a.at);
   const bm=g.list.reduce((a,e)=>a+(bonus[e.r.player]||0),0),bo=g.list.reduce((a,e)=>a+(bonus[e.o.id]||0),0);
-  const rows=D.map(x=>{const v=verdict(x);return `<tr class="${v}"><td>${when(x.at)}<small>${NAMES_D[x.d]}</small></td><td>${fs(x.mine)}</td><td>${fs(x.opp)}</td><td><b>${v==='w'?'Toi':v==='l'?esc(o.name):'Égalité'}</b></td></tr>`}).join('');
+  const rows=D.map(x=>{const v=verdict(x);return `<tr class="${v}"><td>${when(x.at)}<small>${lvl(x)}</small></td><td>${fs(x.mine)}</td><td>${fs(x.opp)}</td><td><b>${v==='w'?'Toi':v==='l'?esc(o.name):'Égalité'}</b></td></tr>`}).join('');
   $('sdTitle').textContent=`Toi ${g.w} – ${g.l} ${o.name}`;
   $('sdBody').innerHTML=(D.length?`<table class="sd"><thead><tr><th>Duel</th><th>Toi</th><th>${esc(o.name)}</th><th>Gagne</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="mute">Aucun duel terminé pour l\'instant.</p>')
     +((bm||bo)?`<p class="mute small">Points de compensation : toi +${bm}, ${esc(o.name)} +${bo}.</p>`:'')
@@ -381,16 +440,16 @@ function nextPopup(){const id=popQueue.shift();if(!id){popOpen=null;return}
   const v=verdict(x),me={n:'Toi',x:x.mine},op={n:nm(x.oid),x:x.opp};
   $('mTitle').textContent=v==='w'?'Victoire !':v==='l'?'Défaite':'Égalité !';
   $('resultModal').className=v==='w'?'win':v==='l'?'lose':'tie';
-  $('mSub').textContent=`${v==='w'?'Tu bats':v==='l'?'Tu perds contre':'Ex æquo avec'} ${op.n} · ${NAMES_D[x.d]}`;
+  $('mSub').textContent=`${v==='w'?'Tu bats':v==='l'?'Tu perds contre':'Ex æquo avec'} ${op.n} · ${lvl(x)}`;
   $('mCat').innerHTML=kitten(v==='w'?1:v==='l'?6:4).replace('<svg','<svg width="96" height="96"');
   const row=(p,best)=>`<div class="mrow${best?' best':''}"><span><b>${esc(p.n)}</b><small>${esc(detail(p.x))}</small></span><strong>${fs(p.x)}</strong></div>`;
   const sa=score(x.mine),sb=score(x.opp);
   $('mRows').innerHTML=row(me,sa<=sb)+row(op,sb<=sa);
-  $('mAgain').dataset.room=x.room||'';$('mAgain').dataset.d=x.d;
+  $('mAgain').dataset.room=x.room||'';$('mAgain').dataset.d=x.d;$('mAgain').dataset.k=isK2(x.s)?2:1;
   const fm=xmas('mXmas');if(fm)$('mCat').insertAdjacentHTML('beforeend',fm.hat);
   $('resultModal').hidden=false;try{navigator.vibrate?.(v==='w'?[60,40,60,40,120]:80)}catch(e){}}
 $('mClose').onclick=()=>{$('resultModal').hidden=true;popOpen=null;nextPopup()};
-$('mAgain').onclick=()=>{const room=$('mAgain').dataset.room;$('resultModal').hidden=true;popOpen=null;popQueue=[];if(room&&roomPlayer(room))newDuel(room,+$('mAgain').dataset.d||0)};
+$('mAgain').onclick=()=>{const room=$('mAgain').dataset.room;$('resultModal').hidden=true;popOpen=null;popQueue=[];if(room&&roomPlayer(room))newDuel(room,+$('mAgain').dataset.d||0,+$('mAgain').dataset.k||1)};
 
 // message de Noël : uniquement pour les duels terminés le 25 décembre 2026 (date du téléphone)
 function xmas(el){const f=fest(),e=$(el);e.hidden=!f;if(f){e.className='xmas'+(f.cls==='ny'?' ny':'');e.innerHTML=`<b>${f.title}</b><span>${f.sub}</span>`}return f}
@@ -403,22 +462,29 @@ function showResult(id){const x=info(id);if(!x||!x.mine)return;endId=id;markSeen
   else{$('eTitle').textContent='Grille terminée !';$('eBars').innerHTML=bars([['Toi',x.mine]]);
     $('eTxt').textContent=`Ton score : ${fs(x.mine)} (${detail(x.mine)}). ${nm(x.oid)} reçoit le défi, et tu verras son résultat ici dès que ce sera joué.`}
   $('again').textContent=x.opp?'Revanche':'Nouveau défi';show('end')}
-let lastSoloD=null;
-$('again').onclick=()=>{const x=endId&&info(endId),room=x?.room;if(room&&roomPlayer(room))newDuel(room,x.d);else start(newSeed(),lastSoloD??soloDiff,null)};
+let lastSoloD=null,lastSoloK=1;
+$('again').onclick=()=>{const x=endId&&info(endId),room=x?.room;if(room&&roomPlayer(room))newDuel(room,x.d,isK2(x.s)?2:1);else start(newSeedK(lastSoloK),lastSoloD??soloDiff,null)};
 $('home2').onclick=goHome;
 // niveau de la partie solo, séparé de celui des duels
 let soloDiff=store.get('soloDiff',1);
 function setSoloDiff(d){soloDiff=d;store.set('soloDiff',d);for(const seg of document.querySelectorAll('.soloSeg'))for(const b of seg.children)b.setAttribute('aria-pressed',b.dataset.d==d)}
 setSoloDiff(soloDiff);
 for(const seg of document.querySelectorAll('.soloSeg'))seg.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSoloDiff(+b.dataset.d)});
-$('newSolo').onclick=$('jSolo').onclick=()=>start(newSeed(),soloDiff,null);
+$('newSolo').onclick=$('jSolo').onclick=()=>start(newSeedK(soloK),soloDiff,null);
+// mode 1 chat / 2 chats (duel et solo séparés) ; les tailles affichées suivent le mode
+let duelK=store.get('duelK',1),soloK=store.get('soloK',1);
+function sizesFor(seg,k){const S_=k===2?SIZES2:SIZES;[...seg.children].forEach((b,i)=>{const sm=b.querySelector('small');if(sm)sm.textContent=`${S_[i]}×${S_[i]}`})}
+function setK(which,k){if(which==='duel'){duelK=k;store.set('duelK',k);sizesFor($('diffSeg'),k)}else{soloK=k;store.set('soloK',k);for(const seg of document.querySelectorAll('.soloSeg'))sizesFor(seg,k)}
+  for(const seg of document.querySelectorAll(`.kSeg[data-for="${which}"]`))for(const b of seg.children)b.setAttribute('aria-pressed',+b.dataset.k===k)}
+setK('duel',duelK);setK('solo',soloK);
+for(const seg of document.querySelectorAll('.kSeg'))seg.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setK(seg.dataset.for,+b.dataset.k)});
 $('resume').onclick=()=>{const g=games().solo;if(g){S=g;openGame()}};
 function today(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
 
 /* ---------- in-app alerts ---------- */
 function markSeen(k){const s=store.get('seen',{});if(!s[k]){s[k]=Date.now();store.set('seen',s)}}
 function events(){const out=[];for(const x of all()){
-  if(!x.mine&&x.opp)out.push(['c:'+x.id,`${nm(x.oid)} t'a lancé un défi (${NAMES_D[x.d]}) !`]);
+  if(!x.mine&&x.opp)out.push(['c:'+x.id,`${nm(x.oid)} t'a lancé un défi (${lvl(x)}) !`]);
   if(x.mine&&x.opp&&isMe(x.by))out.push(['r:'+x.id,`${nm(x.oid)} a joué ton défi : ${verdict(x)==='w'?'tu gagnes !':verdict(x)==='l'?nm(x.oid)+' gagne.':'égalité !'}`])}
   return out}
 function alerts(){const notified=store.get('notified',{});const ev=events().filter(([k])=>!notified[k]);

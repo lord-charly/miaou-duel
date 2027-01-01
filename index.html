@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miaou Duel</title>
-<meta name="miaou-version" content="46">
+<meta name="miaou-version" content="47">
 <meta name="description" content="Puzzle de chats, en duel à distance avec une amie.">
 <meta name="theme-color" content="#f8f1ea">
 <meta name="color-scheme" content="light only">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=46">
+<link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
 <main>
@@ -50,6 +50,8 @@
       <li><b>Les chats ne se touchent jamais</b>, même en diagonale.</li>
       <li><b>Pas le droit à l'erreur :</b> un chat posé au mauvais endroit fait recommencer la grille depuis le début (le chrono continue). Tout se trouve par logique, sans deviner.</li>
     </ol>
+    <h3 class="rh">Mode 2 chats</h3>
+    <p class="small" style="margin:4px 0 0">Même principe, mais il faut <b>2 chats</b> dans chaque ligne, chaque colonne et chaque zone de couleur, toujours sans qu'ils se touchent. Grilles de 8×8 à 10×10.</p>
     <h3 class="rh">Points et malus</h3>
     <ul class="rules score-rules">
       <li><b>Ton score, c'est ton temps</b>, plus les malus. Le plus petit score gagne.</li>
@@ -61,6 +63,10 @@
   <div class="card">
     <h2>Juste jouer</h2>
     <p class="mute">La partie solo marche sans prénom, même hors ligne. Choisis ton niveau :</p>
+    <div class="seg two kSeg" data-for="solo" style="margin-bottom:8px">
+      <button data-k="1" aria-pressed="true">1 chat<small>mode classique</small></button>
+      <button data-k="2" aria-pressed="false">2 chats<small>par ligne et couleur</small></button>
+    </div>
     <div class="seg soloSeg">
       <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
       <button data-d="1" aria-pressed="true">Moyen<small>8×8</small></button>
@@ -87,7 +93,11 @@
   </div>
   <div class="card">
     <h2>Tes adversaires</h2>
-    <p class="mute">Choisis un niveau, puis touche « Défier » : tu joues une grille, ton adversaire reçoit une notification et joue exactement la même.</p>
+    <p class="mute">Choisis le mode et le niveau, puis touche « Défier » : tu joues une grille, ton adversaire reçoit une notification et joue exactement la même.</p>
+    <div class="seg two kSeg" data-for="duel" style="margin-bottom:8px">
+      <button data-k="1" aria-pressed="true">1 chat<small>mode classique</small></button>
+      <button data-k="2" aria-pressed="false">2 chats<small>par ligne et couleur</small></button>
+    </div>
     <div class="seg" id="diffSeg">
       <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
       <button data-d="1" aria-pressed="true">Moyen<small>8×8</small></button>
@@ -103,7 +113,8 @@
   <div class="card" id="bestCard" hidden>
     <h2>Meilleurs scores</h2>
     <p class="mute small">Le plus petit score de chacun par niveau, sur vos duels terminés. Le meilleur de chaque niveau est en couleur.</p>
-    <table class="best"><thead><tr><th>Joueur</th><th>Facile</th><th>Moyen</th><th>Difficile</th><th>Super</th></tr></thead><tbody id="best"></tbody></table>
+    <div id="best1Box"><h3 class="rh">1 chat</h3><table class="best"><thead><tr><th>Joueur</th><th>Facile</th><th>Moyen</th><th>Difficile</th><th>Super</th></tr></thead><tbody id="best"></tbody></table></div>
+    <div id="best2Box" hidden><h3 class="rh">2 chats</h3><table class="best"><thead><tr><th>Joueur</th><th>Facile</th><th>Moyen</th><th>Difficile</th><th>Super</th></tr></thead><tbody id="best2"></tbody></table></div>
   </div>
   <div class="card" id="doneCard" hidden>
     <h2>Derniers duels</h2>
@@ -111,7 +122,11 @@
   </div>
   <div class="card">
     <h2>Jouer seul·e</h2>
-    <p class="mute">Choisis ton niveau :</p>
+    <p class="mute">Choisis le mode et le niveau :</p>
+    <div class="seg two kSeg" data-for="solo" style="margin-bottom:8px">
+      <button data-k="1" aria-pressed="true">1 chat<small>mode classique</small></button>
+      <button data-k="2" aria-pressed="false">2 chats<small>par ligne et couleur</small></button>
+    </div>
     <div class="seg soloSeg">
       <button data-d="0" aria-pressed="false">Facile<small>6×6</small></button>
       <button data-d="1" aria-pressed="true">Moyen<small>8×8</small></button>
@@ -139,6 +154,8 @@
       <li><b>Les chats ne se touchent jamais</b>, même en diagonale.</li>
       <li><b>Pas le droit à l'erreur :</b> un chat posé au mauvais endroit fait recommencer la grille depuis le début (le chrono continue). Tout se trouve par logique, sans deviner.</li>
     </ol>
+    <h3 class="rh">Mode 2 chats</h3>
+    <p class="small" style="margin:4px 0 0">Même principe, mais il faut <b>2 chats</b> dans chaque ligne, chaque colonne et chaque zone de couleur, toujours sans qu'ils se touchent. Grilles de 8×8 à 10×10.</p>
     <h3 class="rh">Points et malus</h3>
     <ul class="rules score-rules">
       <li><b>Ton score, c'est ton temps</b>, plus les malus. Le plus petit score gagne.</li>
@@ -217,7 +234,7 @@
   </div>
 </div>
 <div id="prep" hidden><div><span class="heroCat"></span><b>Préparation de la grille…</b></div></div>
-<script src="config.js?v=46"></script>
-<script src="app.js?v=46"></script>
+<script src="config.js?v=47"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>
